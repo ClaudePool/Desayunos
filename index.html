@@ -3,1569 +3,426 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Desayunos Pro - Gestión de Pagos en Grupo</title>
+    <title>Paga el desayuno, pájaro</title>
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Google Fonts: Inter -->
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <!-- Lucide Icons -->
     <script src="https://unpkg.com/lucide@latest"></script>
     <style>
         body {
             font-family: 'Inter', sans-serif;
-            background-color: #f8fafc;
+            background-color: #faf7f5;
             -webkit-tap-highlight-color: transparent;
         }
-        /* Ocultar scrollbar en navegación horizontal */
-        .no-scrollbar::-webkit-scrollbar {
-            display: none;
-        }
-        .no-scrollbar {
-            -ms-overflow-style: none;
-            scrollbar-width: none;
-        }
-        /* Animaciones suaves */
         .fade-in {
-            animation: fadeIn 0.25s ease-out forwards;
+            animation: fadeIn 0.2s ease-out forwards;
         }
         @keyframes fadeIn {
-            from { opacity: 0; transform: translateY(6px); }
+            from { opacity: 0; transform: translateY(4px); }
             to { opacity: 1; transform: translateY(0); }
+        }
+        /* Evitar flechas molestas en inputs numéricos en móvil */
+        input[type=number]::-webkit-inner-spin-button,
+        input[type=number]::-webkit-outer-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
         }
     </style>
 </head>
-<body class="text-slate-800 pb-24 md:pb-10 select-none">
+<body class="text-stone-800 pb-24 md:pb-10 select-none">
 
-    <!-- Notificación Toast Flotante -->
-    <div id="toast-container" class="fixed top-4 left-1/2 transform -translate-x-1/2 z-50 w-11/12 max-w-md pointer-events-none flex flex-col gap-2"></div>
+    <!-- Notificaciones Toast -->
+    <div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 w-11/12 max-w-md pointer-events-none flex flex-col gap-2"></div>
 
-    <!-- Modal Genérico de Confirmación / Edición -->
-    <div id="custom-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
-        <div id="modal-content" class="bg-white rounded-3xl shadow-2xl w-full max-w-md overflow-hidden transform transition-all p-6">
-            <!-- Contenido inyectado dinámicamente -->
+    <!-- Modal Genérico (Grupo, Edición, Confirmación) -->
+    <div id="app-modal" class="fixed inset-0 bg-stone-950/65 backdrop-blur-xs z-50 hidden flex items-center justify-center p-4">
+        <div id="modal-box" class="bg-white rounded-3xl shadow-2xl w-full max-w-md overflow-hidden p-6 fade-in">
+            <!-- Inyectado por JS -->
         </div>
     </div>
 
-    <!-- Header Superior -->
-    <header class="bg-gradient-to-r from-amber-600 to-orange-500 text-white shadow-lg sticky top-0 z-30">
-        <div class="max-w-3xl mx-auto px-4 py-3.5 flex items-center justify-between">
-            <div class="flex items-center gap-2.5">
-                <div class="bg-white/20 p-2 rounded-2xl backdrop-blur-xs">
-                    <i data-lucide="coffee" class="w-6 h-6 text-white"></i>
+    <!-- Cabecera Fija -->
+    <header class="bg-gradient-to-r from-amber-800 via-amber-700 to-orange-700 text-white shadow-md sticky top-0 z-30">
+        <div class="max-w-3xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5 min-w-0">
+                <div class="bg-white/15 p-2 rounded-2xl shrink-0">
+                    <i data-lucide="coffee" class="w-5 h-5 text-amber-200"></i>
                 </div>
-                <div>
-                    <h1 class="font-bold text-lg leading-tight tracking-tight">Desayunos Pro</h1>
-                    <div class="flex items-center gap-1.5 text-xs text-amber-100">
-                        <span id="connection-dot" class="w-2 h-2 rounded-full bg-amber-300 animate-pulse"></span>
-                        <span id="connection-status">Conectando...</span>
+                <div class="min-w-0">
+                    <h1 class="font-extrabold text-base sm:text-lg leading-tight tracking-tight truncate">Desayunos Pro</h1>
+                    <div class="flex items-center gap-1.5 text-[11px] font-medium text-amber-100/90 truncate">
+                        <span id="status-dot" class="w-2 h-2 rounded-full bg-amber-300 shrink-0"></span>
+                        <span id="status-text" class="truncate">Esperando grupo...</span>
                     </div>
                 </div>
             </div>
 
-            <!-- Selector / Indicador de Sala Compartida -->
-            <button onclick="openRoomModal()" class="flex items-center gap-1.5 bg-white/15 hover:bg-white/25 active:scale-95 transition px-3 py-1.5 rounded-full text-xs font-medium border border-white/20">
-                <i data-lucide="users" class="w-3.5 h-3.5"></i>
-                <span>Grupo: <strong id="header-room-code" class="uppercase tracking-wider">...</strong></span>
-            </button>
+            <div class="flex items-center gap-1.5 shrink-0">
+                <button onclick="openGroupSelectorModal(true)" title="Cambiar de grupo" class="flex items-center gap-1 bg-white/15 hover:bg-white/25 active:scale-95 transition px-2.5 py-1.5 rounded-xl text-xs font-bold border border-white/20">
+                    <i data-lucide="users" class="w-3.5 h-3.5 text-amber-200"></i>
+                    <span id="header-group-label" class="uppercase tracking-wider">GRUPO</span>
+                </button>
+                <button onclick="shareCurrentGroup()" title="Compartir enlace del grupo" class="flex items-center gap-1 bg-amber-400 hover:bg-amber-300 text-stone-950 active:scale-95 transition px-2.5 py-1.5 rounded-xl text-xs font-extrabold shadow-xs">
+                    <i data-lucide="share-2" class="w-3.5 h-3.5"></i>
+                    <span class="hidden sm:inline">Compartir</span>
+                </button>
+            </div>
         </div>
     </header>
 
-    <!-- Contenedor Principal -->
-    <main class="max-w-3xl mx-auto px-4 pt-5">
+    <!-- Banner de Error de Firestore (oculto salvo error de permisos/red) -->
+    <div id="firestore-error-banner" class="hidden max-w-3xl mx-auto px-4 pt-4">
+        <div class="bg-rose-50 border border-rose-200 rounded-2xl p-4 text-rose-900 text-xs space-y-1.5">
+            <div class="flex items-center gap-2 font-bold text-rose-700 text-sm">
+                <i data-lucide="alert-triangle" class="w-4 h-4 shrink-0"></i>
+                <span>Error de conexión con Firestore</span>
+            </div>
+            <p id="firestore-error-detail">No se ha podido sincronizar con la base de datos.</p>
+            <p class="text-rose-700/90">Verifica en <strong>Firebase Console → Firestore Database → Reglas</strong> que tengas publicado: <code class="bg-rose-100 px-1.5 py-0.5 rounded font-mono">allow read, write: if true;</code></p>
+        </div>
+    </div>
 
-        <!-- Navegación Desktop (visible en pantallas medianas/grandes) -->
-        <nav class="hidden md:flex bg-white p-1.5 rounded-2xl shadow-xs border border-slate-200/80 mb-6 gap-1">
-            <button onclick="switchTab('register')" data-tab="register" class="nav-btn flex-1 py-2.5 px-4 rounded-xl font-semibold text-sm flex items-center justify-center gap-2 transition">
-                <i data-lucide="plus-circle" class="w-4 h-4"></i> Registrar Hoy
-            </button>
-            <button onclick="switchTab('balances')" data-tab="balances" class="nav-btn flex-1 py-2.5 px-4 rounded-xl font-semibold text-sm flex items-center justify-center gap-2 transition">
+    <!-- Contenedor Principal -->
+    <main class="max-w-3xl mx-auto px-4 pt-4">
+
+        <!-- Navegación Desktop -->
+        <nav class="hidden md:flex bg-white p-1.5 rounded-2xl shadow-xs border border-stone-200/80 mb-5 gap-1">
+            <button onclick="switchTab('saldos')" data-tab="saldos" class="desktop-tab flex-1 py-2.5 px-3 rounded-xl font-bold text-sm flex items-center justify-center gap-2 transition">
                 <i data-lucide="wallet" class="w-4 h-4"></i> Saldos
             </button>
-            <button onclick="switchTab('history')" data-tab="history" class="nav-btn flex-1 py-2.5 px-4 rounded-xl font-semibold text-sm flex items-center justify-center gap-2 transition">
+            <button onclick="switchTab('registrar')" data-tab="registrar" class="desktop-tab flex-1 py-2.5 px-3 rounded-xl font-bold text-sm flex items-center justify-center gap-2 transition">
+                <i data-lucide="plus-circle" class="w-4 h-4"></i> Registrar
+            </button>
+            <button onclick="switchTab('historial')" data-tab="historial" class="desktop-tab flex-1 py-2.5 px-3 rounded-xl font-bold text-sm flex items-center justify-center gap-2 transition">
                 <i data-lucide="history" class="w-4 h-4"></i> Historial
             </button>
-            <button onclick="switchTab('monthly')" data-tab="monthly" class="nav-btn flex-1 py-2.5 px-4 rounded-xl font-semibold text-sm flex items-center justify-center gap-2 transition">
-                <i data-lucide="calendar-check" class="w-4 h-4"></i> Cierre Mes
+            <button onclick="switchTab('equipo')" data-tab="equipo" class="desktop-tab flex-1 py-2.5 px-3 rounded-xl font-bold text-sm flex items-center justify-center gap-2 transition">
+                <i data-lucide="users" class="w-4 h-4"></i> Equipo
             </button>
-            <button onclick="switchTab('team')" data-tab="team" class="nav-btn flex-1 py-2.5 px-4 rounded-xl font-semibold text-sm flex items-center justify-center gap-2 transition">
-                <i data-lucide="settings" class="w-4 h-4"></i> Equipo
+            <button onclick="switchTab('cierre')" data-tab="cierre" class="desktop-tab flex-1 py-2.5 px-3 rounded-xl font-bold text-sm flex items-center justify-center gap-2 transition">
+                <i data-lucide="calendar-check" class="w-4 h-4"></i> Cierre Mes
             </button>
         </nav>
 
-        <!-- ==================== PESTAÑA 1: REGISTRAR HOY ==================== -->
-        <section id="tab-register" class="tab-content fade-in space-y-5">
-            
-            <!-- Tarjeta Sugerencia Inteligente: ¿A quién le toca pagar? -->
-            <div id="smart-suggestion-card" class="bg-gradient-to-br from-slate-900 to-slate-800 text-white rounded-3xl p-5 shadow-md relative overflow-hidden">
-                <div class="absolute -right-6 -top-6 w-28 h-28 bg-amber-500/20 rounded-full blur-xl"></div>
-                <div class="flex items-start justify-between gap-4 relative z-10">
+        <!-- ==================== PESTAÑA 1: SALDOS ==================== -->
+        <section id="view-saldos" class="tab-view fade-in space-y-4">
+            <!-- Tarjeta Resumen + Turno Sugerido -->
+            <div class="bg-gradient-to-br from-stone-900 via-stone-800 to-amber-950 text-white rounded-3xl p-5 shadow-lg relative overflow-hidden">
+                <div class="absolute -right-8 -top-8 w-32 h-32 bg-amber-500/20 rounded-full blur-2xl"></div>
+                
+                <div class="grid grid-cols-2 gap-3 pb-4 mb-4 border-b border-white/10 relative z-10">
                     <div>
-                        <span class="inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-amber-400 bg-amber-500/10 px-2.5 py-1 rounded-full mb-2">
-                            <i data-lucide="sparkles" class="w-3 h-3"></i> Sugerencia de Turno
-                        </span>
-                        <h2 id="suggestion-title" class="text-lg font-bold">Añade participantes para empezar</h2>
-                        <p id="suggestion-subtitle" class="text-xs text-slate-300 mt-1">Configura el equipo en la pestaña "Equipo" con sus tarifas habituales.</p>
+                        <span class="text-[11px] font-semibold uppercase tracking-wider text-stone-400 block">Gastado este mes</span>
+                        <span id="saldos-total-mes" class="text-2xl font-extrabold text-white">0,00 €</span>
                     </div>
-                    <button id="btn-apply-suggestion" onclick="applySuggestedPayer()" class="hidden shrink-0 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs px-3.5 py-2.5 rounded-2xl shadow-lg active:scale-95 transition">
-                        Elegir
+                    <div class="text-right">
+                        <span class="text-[11px] font-semibold uppercase tracking-wider text-stone-400 block">Desayunos del mes</span>
+                        <span id="saldos-count-mes" class="text-2xl font-extrabold text-amber-400">0</span>
+                    </div>
+                </div>
+
+                <div class="flex items-center justify-between gap-3 relative z-10">
+                    <div class="min-w-0">
+                        <span class="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-amber-300 bg-amber-400/15 px-2.5 py-0.5 rounded-full mb-1">
+                            <i data-lucide="sparkles" class="w-3 h-3"></i> Turno Recomendado
+                        </span>
+                        <h2 id="next-payer-title" class="text-base sm:text-lg font-extrabold truncate">Configura el equipo</h2>
+                        <p id="next-payer-sub" class="text-xs text-stone-300 truncate">Añade compañeros para calcular a quién le toca</p>
+                    </div>
+                    <button id="btn-quick-register" onclick="quickRegisterWithSuggested()" class="hidden shrink-0 bg-amber-400 hover:bg-amber-300 text-stone-950 font-extrabold text-xs px-3.5 py-3 rounded-2xl shadow-md active:scale-95 transition flex items-center gap-1.5">
+                        <i data-lucide="plus" class="w-4 h-4 stroke-[2.5]"></i>
+                        <span id="btn-quick-register-text">Registrar hoy</span>
                     </button>
                 </div>
             </div>
 
-            <!-- Formulario de Registro Diario -->
-            <div class="bg-white rounded-3xl shadow-xs border border-slate-200/80 p-5 space-y-5">
-                <div class="flex items-center justify-between border-b border-slate-100 pb-3">
-                    <h3 id="form-mode-title" class="font-bold text-base text-slate-800 flex items-center gap-2">
-                        <i data-lucide="croissant" class="w-5 h-5 text-amber-500"></i>
-                        <span>Nuevo Desayuno</span>
-                    </h3>
-                    <button id="btn-cancel-edit" onclick="resetForm()" class="hidden text-xs font-semibold text-rose-600 bg-rose-50 px-3 py-1.5 rounded-xl">
-                        Cancelar edición
-                    </button>
+            <!-- Lista de Participantes y sus Saldos -->
+            <div class="bg-white rounded-3xl p-5 shadow-xs border border-stone-200/80 space-y-3">
+                <div class="flex items-center justify-between">
+                    <h3 class="font-extrabold text-base text-stone-800">Balance del Grupo</h3>
+                    <span class="text-[11px] font-medium text-stone-400">Ordenado de menor a mayor saldo</span>
+                </div>
+                <div id="saldos-list" class="space-y-3">
+                    <!-- Tarjetas generadas dinámicamente -->
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== PESTAÑA 2: REGISTRAR ==================== -->
+        <section id="view-registrar" class="tab-view hidden fade-in space-y-4">
+            <div class="bg-white rounded-3xl p-5 shadow-xs border border-stone-200/80 space-y-5">
+                <div class="flex items-center justify-between border-b border-stone-100 pb-3">
+                    <h2 class="font-extrabold text-base text-stone-800 flex items-center gap-2">
+                        <i data-lucide="croissant" class="w-5 h-5 text-amber-600"></i>
+                        <span>Anotar Desayuno</span>
+                    </h2>
+                    <span class="text-[11px] font-semibold text-stone-400">Sincronización automática</span>
                 </div>
 
-                <!-- Fecha y Quién Paga -->
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1.5">Fecha</label>
-                        <input type="date" id="entry-date" class="w-full bg-slate-50 border border-slate-200 rounded-2xl px-3.5 py-3 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-amber-500">
-                    </div>
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1.5">¿Quién ha pagado hoy?</label>
-                        <select id="entry-payer" onchange="recalculatePreview()" class="w-full bg-slate-50 border border-slate-200 rounded-2xl px-3.5 py-3 text-sm font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-amber-500">
-                            <option value="">Selecciona pagador...</option>
-                        </select>
+                <!-- Fecha -->
+                <div>
+                    <label class="block text-xs font-bold text-stone-500 uppercase tracking-wider mb-1.5">Fecha del desayuno</label>
+                    <input type="date" id="reg-date" class="w-full bg-stone-50 border border-stone-200 rounded-2xl px-4 py-3 text-sm font-semibold text-stone-800 focus:outline-none focus:ring-2 focus:ring-amber-500">
+                </div>
+
+                <!-- Quién ha pagado hoy (Chips táctiles + select respaldo) -->
+                <div>
+                    <label class="block text-xs font-bold text-stone-500 uppercase tracking-wider mb-2">¿Quién ha pagado hoy?</label>
+                    <div id="reg-payer-chips" class="flex flex-wrap gap-2">
+                        <!-- Chips generados dinámicamente -->
                     </div>
                 </div>
 
-                <!-- Selección Rápida de Participantes -->
+                <!-- Quiénes han desayunado hoy -->
                 <div>
                     <div class="flex items-center justify-between mb-2">
-                        <label class="text-xs font-semibold text-slate-500 uppercase tracking-wider">¿Quiénes han desayunado? (<span id="selected-count">0</span>)</label>
-                        <div class="flex gap-2">
-                            <button type="button" onclick="toggleAllParticipants(true)" class="text-xs font-semibold text-amber-600 hover:underline">Todos</button>
-                            <span class="text-slate-300">|</span>
-                            <button type="button" onclick="toggleAllParticipants(false)" class="text-xs font-semibold text-slate-400 hover:underline">Ninguno</button>
+                        <label class="text-xs font-bold text-stone-500 uppercase tracking-wider">Asistentes (<span id="reg-attendees-count">0</span>)</label>
+                        <div class="flex items-center gap-2 text-xs font-bold">
+                            <button type="button" onclick="selectAllAttendees(true)" class="text-amber-700 hover:underline">Todos</button>
+                            <span class="text-stone-300">|</span>
+                            <button type="button" onclick="selectAllAttendees(false)" class="text-stone-400 hover:underline">Ninguno</button>
                         </div>
                     </div>
-                    <div id="participants-checklist" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
-                        <!-- Checkboxes generados dinámicamente -->
+                    <div id="reg-attendees-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                        <!-- Tarjetas seleccionables -->
                     </div>
                 </div>
 
-                <!-- Importe Total Pagado -->
-                <div class="bg-amber-50/70 border border-amber-200/70 rounded-2xl p-4 space-y-3">
-                    <div class="flex items-center justify-between">
+                <!-- Importe Total Pagado y Reparto -->
+                <div class="bg-amber-50/80 border border-amber-200 rounded-2xl p-4 space-y-3">
+                    <div class="flex items-center justify-between gap-3">
                         <div>
-                            <label for="entry-amount" class="block text-xs font-bold text-amber-900 uppercase tracking-wider">Total Pagado (€)</label>
-                            <p class="text-[11px] text-amber-700">Suma teórica: <strong id="theoretical-sum">0.00 €</strong></p>
+                            <label for="reg-total-paid" class="block text-xs font-extrabold text-amber-950 uppercase tracking-wider">Total Pagado (€)</label>
+                            <p class="text-[11px] text-amber-800 mt-0.5">Suma tarifas: <strong id="reg-theoretical-total">0,00 €</strong></p>
                         </div>
-                        <div class="flex items-center gap-2">
-                            <button type="button" onclick="syncAmountToTheoretical()" title="Restaurar suma exacta" class="p-2 bg-white text-amber-600 rounded-xl border border-amber-200 hover:bg-amber-100 transition">
-                                <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+                        <div class="flex items-center gap-1.5">
+                            <button type="button" onclick="resetManualAmount()" title="Recalcular según tarifas" class="p-2.5 bg-white text-amber-700 rounded-xl border border-amber-200 hover:bg-amber-100 active:scale-95 transition">
+                                <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
                             </button>
                             <div class="relative w-32">
-                                <input type="number" step="0.01" min="0" id="entry-amount" oninput="onManualAmountInput()" placeholder="0.00" class="w-full bg-white border border-amber-300 rounded-xl pl-3 pr-7 py-2.5 text-right font-extrabold text-lg text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500">
-                                <span class="absolute right-3 top-1/2 -translate-y-1/2 font-bold text-slate-400">€</span>
+                                <input type="number" step="0.01" min="0" inputmode="decimal" id="reg-total-paid" oninput="handleManualAmountChange()" placeholder="0.00" class="w-full bg-white border-2 border-amber-400 rounded-xl pl-3 pr-7 py-2.5 text-right font-extrabold text-xl text-stone-900 focus:outline-none focus:ring-2 focus:ring-amber-600">
+                                <span class="absolute right-3 top-1/2 -translate-y-1/2 font-extrabold text-stone-400">€</span>
                             </div>
                         </div>
                     </div>
 
                     <!-- Nota opcional -->
-                    <div>
-                        <input type="text" id="entry-note" placeholder="Nota opcional (ej. churros extra, invitación...)" class="w-full bg-white/80 border border-amber-200/80 rounded-xl px-3 py-2 text-xs text-slate-700 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-amber-500">
-                    </div>
+                    <input type="text" id="reg-note" placeholder="Nota opcional (ej. Churros viernes, invitación...)" class="w-full bg-white border border-amber-200/80 rounded-xl px-3.5 py-2.5 text-xs text-stone-700 placeholder-stone-400 focus:outline-none focus:ring-2 focus:ring-amber-500">
 
-                    <!-- Desglose en vivo del impacto en saldos -->
-                    <div id="impact-preview" class="hidden pt-2 border-t border-amber-200/60">
-                        <p class="text-[11px] font-semibold text-amber-900 mb-1.5">Impacto en los saldos con este registro:</p>
-                        <div id="impact-list" class="flex flex-wrap gap-1.5 text-[11px]"></div>
+                    <!-- Vista previa del reparto -->
+                    <div id="reg-preview-box" class="hidden pt-2.5 border-t border-amber-200/70 space-y-1.5">
+                        <p class="text-[11px] font-bold text-amber-950">Vista previa del impacto en saldos:</p>
+                        <div id="reg-preview-badges" class="flex flex-wrap gap-1.5"></div>
                     </div>
                 </div>
 
                 <!-- Botón Guardar -->
-                <button id="btn-save-entry" onclick="saveBreakfastEntry()" class="w-full bg-gradient-to-r from-amber-600 to-orange-500 hover:from-amber-500 hover:to-orange-400 text-white font-bold py-4 rounded-2xl shadow-lg shadow-amber-500/25 active:scale-[0.99] transition flex items-center justify-center gap-2 text-base">
+                <button id="btn-submit-breakfast" onclick="saveNewBreakfast()" class="w-full bg-gradient-to-r from-amber-700 to-orange-600 hover:from-amber-600 hover:to-orange-500 text-white font-extrabold py-4 rounded-2xl shadow-lg shadow-amber-700/20 active:scale-[0.99] transition flex items-center justify-center gap-2 text-base">
                     <i data-lucide="check-circle-2" class="w-5 h-5"></i>
-                    <span id="btn-save-text">Guardar Desayuno</span>
+                    <span>Guardar Desayuno</span>
                 </button>
-            </div>
-        </section>
-
-        <!-- ==================== PESTAÑA 2: SALDOS ==================== -->
-        <section id="tab-balances" class="tab-content hidden fade-in space-y-5">
-            <div class="bg-white rounded-3xl p-5 shadow-xs border border-slate-200/80">
-                <div class="flex items-center justify-between mb-4">
-                    <div>
-                        <h2 class="font-bold text-lg text-slate-800">Saldos Acumulados</h2>
-                        <p class="text-xs text-slate-500">Verde: ha pagado de más · Rojo: debe desayunos</p>
-                    </div>
-                    <div class="text-right">
-                        <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">Gasto Mes Actual</span>
-                        <span id="balances-month-total" class="font-extrabold text-base text-amber-600">0.00 €</span>
-                    </div>
-                </div>
-
-                <!-- Lista de tarjetas de saldo -->
-                <div id="balances-list" class="space-y-3">
-                    <!-- Generado dinámicamente -->
-                </div>
-            </div>
-
-            <!-- Explicación rápida de cómo funciona -->
-            <div class="bg-slate-100 rounded-2xl p-4 text-xs text-slate-600 flex items-start gap-3">
-                <i data-lucide="info" class="w-5 h-5 text-slate-400 shrink-0 mt-0.5"></i>
-                <p><strong>¿Cómo se calcula?</strong> Quien paga suma el importe abonado menos su propio desayuno. Los demás asistentes restan el coste de su desayuno. Si el total pagado varía respecto a las tarifas exactas, la diferencia se reparte proporcionalmente.</p>
             </div>
         </section>
 
         <!-- ==================== PESTAÑA 3: HISTORIAL ==================== -->
-        <section id="tab-history" class="tab-content hidden fade-in space-y-4">
-            <div class="bg-white rounded-3xl p-4 shadow-xs border border-slate-200/80 flex flex-wrap items-center justify-between gap-3">
+        <section id="view-historial" class="tab-view hidden fade-in space-y-4">
+            <div class="bg-white rounded-3xl p-4 shadow-xs border border-stone-200/80 flex items-center justify-between">
                 <div class="flex items-center gap-2">
-                    <i data-lucide="calendar" class="w-5 h-5 text-amber-500"></i>
-                    <h2 class="font-bold text-base text-slate-800">Historial Diario</h2>
+                    <i data-lucide="calendar-days" class="w-5 h-5 text-amber-600"></i>
+                    <h2 class="font-extrabold text-base text-stone-800">Desayunos del Mes</h2>
                 </div>
-                <select id="history-month-filter" onchange="renderHistory()" class="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-amber-500">
-                    <option value="ALL">Todos los registros</option>
-                </select>
+                <span id="hist-badge-count" class="text-xs font-bold bg-amber-100 text-amber-900 px-3 py-1 rounded-full">0 registros</span>
             </div>
 
-            <div id="history-list" class="space-y-3">
-                <!-- Generado dinámicamente -->
+            <div id="historial-list" class="space-y-3">
+                <!-- Registros del mes actual -->
             </div>
         </section>
 
-        <!-- ==================== PESTAÑA 4: RESUMEN Y CIERRE MENSUAL ==================== -->
-        <section id="tab-monthly" class="tab-content hidden fade-in space-y-5">
-            <!-- Tarjeta Resumen del Mes Seleccionado -->
-            <div class="bg-white rounded-3xl p-5 shadow-xs border border-slate-200/80 space-y-5">
-                <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
-                    <div>
-                        <h2 class="font-bold text-lg text-slate-800">Resumen Mensual</h2>
-                        <p class="text-xs text-slate-500">Estadísticas, reparto y cierre de cuentas</p>
-                    </div>
-                    <select id="summary-month-select" onchange="renderMonthlySummary()" class="bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 text-xs font-bold text-amber-900 focus:outline-none focus:ring-2 focus:ring-amber-500">
-                        <!-- Opciones generadas dinámicamente -->
-                    </select>
-                </div>
-
-                <!-- KPIs Principales -->
-                <div class="grid grid-cols-3 gap-3">
-                    <div class="bg-slate-50 rounded-2xl p-3.5 text-center border border-slate-100">
-                        <span class="text-[11px] font-semibold text-slate-400 uppercase block">Total Gastado</span>
-                        <span id="summary-total-spent" class="text-lg sm:text-xl font-extrabold text-slate-800 mt-1 block">0.00 €</span>
-                    </div>
-                    <div class="bg-slate-50 rounded-2xl p-3.5 text-center border border-slate-100">
-                        <span class="text-[11px] font-semibold text-slate-400 uppercase block">Desayunos</span>
-                        <span id="summary-count" class="text-lg sm:text-xl font-extrabold text-amber-600 mt-1 block">0</span>
-                    </div>
-                    <div class="bg-slate-50 rounded-2xl p-3.5 text-center border border-slate-100">
-                        <span class="text-[11px] font-semibold text-slate-400 uppercase block">Media / Día</span>
-                        <span id="summary-avg" class="text-lg sm:text-xl font-extrabold text-slate-800 mt-1 block">0.00 €</span>
-                    </div>
-                </div>
-
-                <!-- Tabla Desglose por Persona -->
-                <div>
-                    <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-3">Desglose por Participante</h3>
-                    <div class="overflow-x-auto">
-                        <table class="w-full text-left border-collapse">
-                            <thead>
-                                <tr class="border-b border-slate-200 text-[11px] font-bold text-slate-400 uppercase">
-                                    <th class="py-2">Nombre</th>
-                                    <th class="py-2 text-right">Pagado</th>
-                                    <th class="py-2 text-right">Consumido</th>
-                                    <th class="py-2 text-right">Bal. Mes</th>
-                                    <th class="py-2 text-right">Saldo Total</th>
-                                </tr>
-                            </thead>
-                            <tbody id="summary-table-body" class="divide-y divide-slate-100 text-sm">
-                                <!-- Filas generadas dinámicamente -->
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-
-                <!-- Botones de Acción: Compartir WhatsApp y Cerrar Mes -->
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
-                    <button onclick="copyWhatsAppSummary()" class="bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-3.5 px-4 rounded-2xl shadow-md shadow-emerald-600/20 active:scale-95 transition flex items-center justify-center gap-2 text-sm">
-                        <i data-lucide="share-2" class="w-4 h-4"></i>
-                        <span>Copiar para WhatsApp</span>
-                    </button>
-                    <button onclick="openCloseMonthModal()" class="bg-slate-900 hover:bg-slate-800 text-white font-bold py-3.5 px-4 rounded-2xl shadow-md active:scale-95 transition flex items-center justify-center gap-2 text-sm">
-                        <i data-lucide="archive" class="w-4 h-4 text-amber-400"></i>
-                        <span>Cerrar Mes y Arrastrar</span>
-                    </button>
-                </div>
-            </div>
-
-            <!-- Historial de Cierres Mensuales Guardados -->
-            <div class="bg-white rounded-3xl p-5 shadow-xs border border-slate-200/80 space-y-3">
-                <h3 class="font-bold text-base text-slate-800 flex items-center gap-2">
-                    <i data-lucide="folder-check" class="w-5 h-5 text-amber-500"></i>
-                    <span>Cierres de Mes Anteriores</span>
-                </h3>
-                <div id="closures-list" class="space-y-2.5">
-                    <p class="text-xs text-slate-400 italic">Aún no se ha realizado ningún cierre mensual.</p>
-                </div>
-            </div>
-        </section>
-
-        <!-- ==================== PESTAÑA 5: EQUIPO Y TARIFAS ==================== -->
-        <section id="tab-team" class="tab-content hidden fade-in space-y-5">
-            <!-- Formulario Añadir Participante -->
-            <div class="bg-white rounded-3xl p-5 shadow-xs border border-slate-200/80 space-y-4">
-                <h2 class="font-bold text-lg text-slate-800 flex items-center gap-2">
-                    <i data-lucide="user-plus" class="w-5 h-5 text-amber-500"></i>
-                    <span>Añadir Participante</span>
+        <!-- ==================== PESTAÑA 4: EQUIPO ==================== -->
+        <section id="view-equipo" class="tab-view hidden fade-in space-y-4">
+            <!-- Añadir Compañero -->
+            <div class="bg-white rounded-3xl p-5 shadow-xs border border-stone-200/80 space-y-4">
+                <h2 class="font-extrabold text-base text-stone-800 flex items-center gap-2">
+                    <i data-lucide="user-plus" class="w-5 h-5 text-amber-600"></i>
+                    <span>Añadir Compañero</span>
                 </h2>
                 <div class="grid grid-cols-1 sm:grid-cols-12 gap-3">
                     <div class="sm:col-span-5">
-                        <label class="block text-[11px] font-bold text-slate-400 uppercase mb-1">Nombre</label>
-                        <input type="text" id="new-member-name" placeholder="Ej. Laura" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-amber-500">
+                        <label class="block text-[11px] font-bold text-stone-400 uppercase mb-1">Nombre</label>
+                        <input type="text" id="member-name" placeholder="Ej. Carlos" class="w-full bg-stone-50 border border-stone-200 rounded-xl px-3.5 py-2.5 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-amber-500">
                     </div>
                     <div class="sm:col-span-4">
-                        <label class="block text-[11px] font-bold text-slate-400 uppercase mb-1">Desayuno (€)</label>
-                        <input type="number" step="0.05" min="0" id="new-member-cost" placeholder="3.50" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-amber-500">
+                        <label class="block text-[11px] font-bold text-stone-400 uppercase mb-1">Tarifa Desayuno (€)</label>
+                        <input type="number" step="0.05" min="0" inputmode="decimal" id="member-cost" placeholder="3.20" class="w-full bg-stone-50 border border-stone-200 rounded-xl px-3.5 py-2.5 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-amber-500">
                     </div>
                     <div class="sm:col-span-3">
-                        <label class="block text-[11px] font-bold text-slate-400 uppercase mb-1">Arrastre (€)</label>
-                        <input type="number" step="0.01" id="new-member-initial" value="0" placeholder="0.00" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-amber-500">
+                        <label class="block text-[11px] font-bold text-stone-400 uppercase mb-1">Arrastre (€)</label>
+                        <input type="number" step="0.01" inputmode="decimal" id="member-carryover" value="0" placeholder="0.00" class="w-full bg-stone-50 border border-stone-200 rounded-xl px-3.5 py-2.5 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-amber-500">
                     </div>
                 </div>
-                <button onclick="addMember()" class="w-full bg-amber-600 hover:bg-amber-500 text-white font-bold py-3 rounded-xl shadow-sm active:scale-95 transition text-sm flex items-center justify-center gap-2">
+                <button onclick="addNewMember()" class="w-full bg-amber-700 hover:bg-amber-600 text-white font-bold py-3 rounded-xl shadow-xs active:scale-95 transition text-sm flex items-center justify-center gap-2">
                     <i data-lucide="plus" class="w-4 h-4"></i> Añadir al Grupo
                 </button>
             </div>
 
-            <!-- Lista de Participantes Configurados -->
-            <div class="bg-white rounded-3xl p-5 shadow-xs border border-slate-200/80 space-y-3">
+            <!-- Lista de Miembros Activos -->
+            <div class="bg-white rounded-3xl p-5 shadow-xs border border-stone-200/80 space-y-3">
                 <div class="flex items-center justify-between">
-                    <h3 class="font-bold text-base text-slate-800">Miembros y Tarifas</h3>
-                    <span id="team-count-badge" class="text-xs font-bold bg-slate-100 text-slate-600 px-2.5 py-1 rounded-full">0</span>
+                    <h3 class="font-extrabold text-base text-stone-800">Miembros del Grupo</h3>
+                    <span id="equipo-count" class="text-xs font-bold bg-stone-100 text-stone-600 px-2.5 py-1 rounded-full">0</span>
                 </div>
-                <div id="team-list" class="divide-y divide-slate-100">
-                    <!-- Generado dinámicamente -->
+                <div id="equipo-list" class="divide-y divide-stone-100">
+                    <!-- Lista editable -->
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== PESTAÑA 5: CIERRE MES ==================== -->
+        <section id="view-cierre" class="tab-view hidden fade-in space-y-4">
+            <div class="bg-white rounded-3xl p-5 shadow-xs border border-stone-200/80 space-y-5">
+                <div class="border-b border-stone-100 pb-3">
+                    <h2 class="font-extrabold text-lg text-stone-800">Resumen y Cierre de Mes</h2>
+                    <p class="text-xs text-stone-500">Comparte el estado en WhatsApp o consolida las diferencias para empezar el mes siguiente.</p>
+                </div>
+
+                <!-- Tabla Resumen -->
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse text-xs sm:text-sm">
+                        <thead>
+                            <tr class="border-b border-stone-200 text-[10px] sm:text-[11px] font-bold text-stone-400 uppercase">
+                                <th class="py-2">Nombre</th>
+                                <th class="py-2 text-right">Pagado</th>
+                                <th class="py-2 text-right">Consum.</th>
+                                <th class="py-2 text-right">Arrastre</th>
+                                <th class="py-2 text-right">Saldo Final</th>
+                            </tr>
+                        </thead>
+                        <tbody id="cierre-table-body" class="divide-y divide-stone-100">
+                            <!-- Filas dinámicas -->
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Acciones Principales -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                    <button onclick="copySummaryForWhatsApp()" class="bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold py-3.5 px-4 rounded-2xl shadow-md shadow-emerald-600/20 active:scale-95 transition flex items-center justify-center gap-2 text-xs sm:text-sm">
+                        <i data-lucide="message-circle" class="w-4 h-4"></i>
+                        <span>Copiar resumen para WhatsApp</span>
+                    </button>
+                    <button onclick="confirmCloseMonth()" class="bg-stone-900 hover:bg-stone-800 text-white font-extrabold py-3.5 px-4 rounded-2xl shadow-md active:scale-95 transition flex items-center justify-center gap-2 text-xs sm:text-sm">
+                        <i data-lucide="archive" class="w-4 h-4 text-amber-400"></i>
+                        <span>Cerrar mes y arrastrar saldos</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Archivo de Meses Cerrados -->
+            <div class="bg-white rounded-3xl p-5 shadow-xs border border-stone-200/80 space-y-3">
+                <button type="button" onclick="toggleClosuresArchive()" class="w-full flex items-center justify-between text-left">
+                    <div class="flex items-center gap-2">
+                        <i data-lucide="folder-archive" class="w-5 h-5 text-amber-600"></i>
+                        <h3 class="font-extrabold text-base text-stone-800">Archivo de Meses Cerrados (<span id="closures-count">0</span>)</h3>
+                    </div>
+                    <i id="closures-chevron" data-lucide="chevron-down" class="w-5 h-5 text-stone-400 transition-transform"></i>
+                </button>
+                <div id="closures-archive-list" class="space-y-2.5 pt-2">
+                    <!-- Historial de cierres -->
                 </div>
             </div>
         </section>
 
     </main>
 
-    <!-- Barra de Navegación Inferior Móvil -->
-    <nav class="md:hidden fixed bottom-0 inset-x-0 bg-white/95 backdrop-blur-md border-t border-slate-200 z-40 px-2 py-1.5 shadow-[0_-4px_20px_rgba(0,0,0,0.04)]">
+    <!-- Navegación Inferior Fija (Móvil) -->
+    <nav class="md:hidden fixed bottom-0 inset-x-0 bg-white/95 backdrop-blur-md border-t border-stone-200 z-40 px-1.5 py-2 shadow-[0_-4px_20px_rgba(0,0,0,0.05)]">
         <div class="flex items-center justify-around">
-            <button onclick="switchTab('register')" data-tab="register" class="mobile-nav-btn flex flex-col items-center justify-center py-1.5 px-2 rounded-xl text-[11px] font-semibold transition">
-                <i data-lucide="plus-circle" class="w-5 h-5 mb-0.5"></i>
-                <span>Registrar</span>
-            </button>
-            <button onclick="switchTab('balances')" data-tab="balances" class="mobile-nav-btn flex flex-col items-center justify-center py-1.5 px-2 rounded-xl text-[11px] font-semibold transition">
+            <button onclick="switchTab('saldos')" data-tab="saldos" class="mobile-tab flex-1 flex flex-col items-center justify-center py-1 rounded-xl text-[11px] font-bold transition">
                 <i data-lucide="wallet" class="w-5 h-5 mb-0.5"></i>
                 <span>Saldos</span>
             </button>
-            <button onclick="switchTab('history')" data-tab="history" class="mobile-nav-btn flex flex-col items-center justify-center py-1.5 px-2 rounded-xl text-[11px] font-semibold transition">
+            <button onclick="switchTab('registrar')" data-tab="registrar" class="mobile-tab flex-1 flex flex-col items-center justify-center py-1 rounded-xl text-[11px] font-bold transition">
+                <i data-lucide="plus-circle" class="w-5 h-5 mb-0.5"></i>
+                <span>Registrar</span>
+            </button>
+            <button onclick="switchTab('historial')" data-tab="historial" class="mobile-tab flex-1 flex flex-col items-center justify-center py-1 rounded-xl text-[11px] font-bold transition">
                 <i data-lucide="history" class="w-5 h-5 mb-0.5"></i>
                 <span>Historial</span>
             </button>
-            <button onclick="switchTab('monthly')" data-tab="monthly" class="mobile-nav-btn flex flex-col items-center justify-center py-1.5 px-2 rounded-xl text-[11px] font-semibold transition">
-                <i data-lucide="calendar-check" class="w-5 h-5 mb-0.5"></i>
-                <span>Cierre Mes</span>
-            </button>
-            <button onclick="switchTab('team')" data-tab="team" class="mobile-nav-btn flex flex-col items-center justify-center py-1.5 px-2 rounded-xl text-[11px] font-semibold transition">
+            <button onclick="switchTab('equipo')" data-tab="equipo" class="mobile-tab flex-1 flex flex-col items-center justify-center py-1 rounded-xl text-[11px] font-bold transition">
                 <i data-lucide="users" class="w-5 h-5 mb-0.5"></i>
                 <span>Equipo</span>
+            </button>
+            <button onclick="switchTab('cierre')" data-tab="cierre" class="mobile-tab flex-1 flex flex-col items-center justify-center py-1 rounded-xl text-[11px] font-bold transition">
+                <i data-lucide="calendar-check" class="w-5 h-5 mb-0.5"></i>
+                <span>Cierre Mes</span>
             </button>
         </div>
     </nav>
 
-    <!-- Script Principal con Firebase SDK -->
+    <!-- Módulo Firebase SDK v10.12.2 -->
     <script type="module">
-        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-        import { 
-            getFirestore, doc, setDoc, addDoc, updateDoc, deleteDoc, 
-            onSnapshot, collection, writeBatch 
-        } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+        import { getFirestore, doc, onSnapshot, setDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
-        // ==================== CONFIGURACIÓN E INICIALIZACIÓN FIREBASE ====================
-        const appId = typeof __app_id !== 'undefined' ? __app_id : 'desayunos-pro-app';
-        const firebaseConfig = JSON.parse(typeof __firebase_config !== 'undefined' ? __firebase_config : '{}');
+        // Configuración exacta de Firebase del usuario
+        const firebaseConfig = {
+            apiKey: "AIzaSyDHrVsIcnrhA_0aoKbo9st9p_a74jkwUQs",
+            authDomain: "desayunos-3f488.firebaseapp.com",
+            projectId: "desayunos-3f488",
+            storageBucket: "desayunos-3f488.firebasestorage.app",
+            messagingSenderId: "36838890189",
+            appId: "1:36838890189:web:041b4b86f04b45804e2784",
+            measurementId: "G-KKQ5XM3N0B"
+        };
 
         const app = initializeApp(firebaseConfig);
-        const auth = getAuth(app);
         const db = getFirestore(app);
 
-        // Estado global de la aplicación
-        let currentUser = null;
-        let currentRoom = getRoomFromUrl() || 'OFICINA';
-        let members = [];        // Lista de participantes { id, name, defaultCost, carryOverBalance, active }
-        let entries = [];        // Lista de desayunos { id, date, monthKey, payerId, totalPaid, participants: [{id, name, cost}], note, createdAt }
-        let closures = [];       // Lista de cierres mensuales { id, monthKey, closedAt, totalSpent, count, balancesSnapshot }
-        
-        let unsubMembers = null;
-        let unsubEntries = null;
-        let unsubClosures = null;
+        // ==================== ESTADO GLOBAL ====================
+        let currentGroupId = null;
+        let unsubscribeGroup = null;
+        let groupData = {
+            members: [],  // { id, name, cost, carryover }
+            entries: [],  // { id, date, payerId, totalPaid, attendees: [{id, name, cost}], note }
+            closures: []  // { id, label, closedAt, totalSpent, count, summary: [{name, paid, consumed, carryover, finalBalance}] }
+        };
 
-        // Estado del formulario diario
-        let selectedParticipantIds = new Set();
-        let manualAmountEdited = false;
-        let editingEntryId = null;
+        // Estado del formulario "Registrar"
+        let selectedPayerId = "";
+        let selectedAttendeeIds = new Set();
+        let isAmountManuallyEdited = false;
 
-        // Utilidad para leer el código de sala desde el hash de la URL (permite compartir enlace directo sin localStorage)
-        function getRoomFromUrl() {
-            const hash = window.location.hash.replace('#', '').trim().toUpperCase();
-            if (hash && /^[A-Z0-9_-]{2,20}$/.test(hash)) {
-                return hash;
-            }
-            return null;
+        // ==================== UTILIDADES NUMÉRICAS Y FECHA ====================
+        function round2(num) {
+            const val = Math.round((Number(num) + Number.EPSILON) * 100) / 100;
+            return Math.abs(val) < 0.005 ? 0 : val;
         }
 
-        function setRoomInUrl(code) {
-            const clean = code.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '');
-            if (clean) {
-                window.location.hash = clean;
-                currentRoom = clean;
-                document.getElementById('header-room-code').textContent = currentRoom;
-            }
+        function formatEuro(num, showPlus = false) {
+            const val = round2(num);
+            const sign = showPlus && val > 0 ? "+" : "";
+            return `${sign}${val.toFixed(2).replace('.', ',')} €`;
         }
 
-        // Inicialización de Autenticación y Listeners
-        async function initApp() {
-            try {
-                // Regla 3: Autenticar ANTES de cualquier consulta a Firestore
-                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-                    const cred = await signInWithCustomToken(auth, __initial_auth_token);
-                    currentUser = cred.user;
-                } else {
-                    const cred = await signInAnonymously(auth);
-                    currentUser = cred.user;
-                }
-
-                updateConnectionUI(true);
-                setRoomInUrl(currentRoom);
-                setupDefaultDate();
-                switchTab('register');
-                subscribeToRoomData();
-            } catch (error) {
-                console.error("Error de autenticación:", error);
-                updateConnectionUI(false);
-                showToast("Error conectando con la nube. Recarga la página.", "error");
-            }
-        }
-
-        function updateConnectionUI(online) {
-            const dot = document.getElementById('connection-dot');
-            const status = document.getElementById('connection-status');
-            if (online) {
-                dot.className = "w-2 h-2 rounded-full bg-emerald-400";
-                status.textContent = "Sincronizado en vivo";
-            } else {
-                dot.className = "w-2 h-2 rounded-full bg-rose-500";
-                status.textContent = "Sin conexión";
-            }
-        }
-
-        // Suscripción en tiempo real a las colecciones de la sala actual
-        function subscribeToRoomData() {
-            if (!currentUser) return;
-
-            // Limpiar listeners previos si cambiamos de sala
-            if (unsubMembers) unsubMembers();
-            if (unsubEntries) unsubEntries();
-            if (unsubClosures) unsubClosures();
-
-            const prefix = `${currentRoom}_`;
-
-            // 1. Miembros (Regla 1: ruta estricta /artifacts/{appId}/public/data/{collectionName})
-            const membersCol = collection(db, 'artifacts', appId, 'public', 'data', 'breakfast_members');
-            unsubMembers = onSnapshot(membersCol, (snapshot) => {
-                const all = [];
-                snapshot.forEach(docSnap => {
-                    if (docSnap.id.startsWith(prefix)) {
-                        all.push({ id: docSnap.id, ...docSnap.data() });
-                    }
-                });
-                // Ordenar en memoria (Regla 2: sin orderBy compuesto en Firestore)
-                members = all.sort((a, b) => (a.name || '').localeCompare(b.name || ''));
-                
-                // Si no hay selección previa en el formulario, marcar todos por defecto
-                if (selectedParticipantIds.size === 0 && !editingEntryId && members.length > 0) {
-                    members.forEach(m => selectedParticipantIds.add(m.id));
-                }
-                refreshAllViews();
-            }, (err) => {
-                console.error("Error leyendo miembros:", err);
-            });
-
-            // 2. Registros Diarios
-            const entriesCol = collection(db, 'artifacts', appId, 'public', 'data', 'breakfast_entries');
-            unsubEntries = onSnapshot(entriesCol, (snapshot) => {
-                const all = [];
-                snapshot.forEach(docSnap => {
-                    if (docSnap.id.startsWith(prefix)) {
-                        all.push({ id: docSnap.id, ...docSnap.data() });
-                    }
-                });
-                // Ordenar descendente por fecha y creación
-                entries = all.sort((a, b) => {
-                    if (b.date !== a.date) return b.date.localeCompare(a.date);
-                    return (b.createdAt || 0) - (a.createdAt || 0);
-                });
-                refreshAllViews();
-            }, (err) => {
-                console.error("Error leyendo registros:", err);
-            });
-
-            // 3. Cierres Mensuales
-            const closuresCol = collection(db, 'artifacts', appId, 'public', 'data', 'breakfast_closures');
-            unsubClosures = onSnapshot(closuresCol, (snapshot) => {
-                const all = [];
-                snapshot.forEach(docSnap => {
-                    if (docSnap.id.startsWith(prefix)) {
-                        all.push({ id: docSnap.id, ...docSnap.data() });
-                    }
-                });
-                closures = all.sort((a, b) => (b.closedAt || 0) - (a.closedAt || 0));
-                renderClosuresList();
-            }, (err) => {
-                console.error("Error leyendo cierres:", err);
-            });
-        }
-
-        // ==================== MOTOR DE CÁLCULO DE SALDOS ====================
-        /**
-         * Calcula el impacto neto de un registro de desayuno sobre cada participante.
-         * Si totalPaid != suma de tarifas individuales de los participantes,
-         * reparte el importe real proporcionalmente a la tarifa de cada participante.
-         */
-        function computeEntryDeltas(entry) {
-            const deltas = {}; // memberId -> delta (€)
-            const parts = entry.participants || [];
-            const totalPaid = Number(entry.totalPaid) || 0;
-            const payerId = entry.payerId;
-
-            if (parts.length === 0) {
-                if (payerId) deltas[payerId] = totalPaid;
-                return deltas;
-            }
-
-            const theoreticalSum = parts.reduce((acc, p) => acc + (Number(p.cost) || 0), 0);
-
-            parts.forEach(p => {
-                let share = 0;
-                if (theoreticalSum > 0) {
-                    // Reparto proporcional exacto al coste habitual de cada uno
-                    share = totalPaid * ((Number(p.cost) || 0) / theoreticalSum);
-                } else {
-                    // Si todos tienen coste 0, reparto equitativo
-                    share = totalPaid / parts.length;
-                }
-                deltas[p.id] = (deltas[p.id] || 0) - share;
-            });
-
-            // Quien paga suma el total abonado
-            if (payerId) {
-                deltas[payerId] = (deltas[payerId] || 0) + totalPaid;
-            }
-
-            return deltas;
-        }
-
-        /**
-         * Calcula los saldos acumulados actuales de todos los miembros:
-         * Saldo Actual = Saldo Arrastrado (carryOverBalance) + Suma de impactos de todos los registros activos.
-         */
-        function calculateAllBalances() {
-            const map = {};
-            members.forEach(m => {
-                map[m.id] = {
-                    member: m,
-                    carryOver: Number(m.carryOverBalance) || 0,
-                    monthDelta: 0,
-                    totalPaidInEntries: 0,
-                    totalConsumedInEntries: 0,
-                    currentBalance: Number(m.carryOverBalance) || 0
-                };
-            });
-
-            entries.forEach(entry => {
-                const deltas = computeEntryDeltas(entry);
-                const parts = entry.participants || [];
-                const theoreticalSum = parts.reduce((acc, p) => acc + (Number(p.cost) || 0), 0);
-                const totalPaid = Number(entry.totalPaid) || 0;
-
-                if (map[entry.payerId]) {
-                    map[entry.payerId].totalPaidInEntries += totalPaid;
-                }
-
-                parts.forEach(p => {
-                    if (map[p.id]) {
-                        const share = theoreticalSum > 0 
-                            ? totalPaid * ((Number(p.cost) || 0) / theoreticalSum)
-                            : totalPaid / parts.length;
-                        map[p.id].totalConsumedInEntries += share;
-                    }
-                });
-
-                Object.entries(deltas).forEach(([mId, delta]) => {
-                    if (map[mId]) {
-                        map[mId].monthDelta += delta;
-                        map[mId].currentBalance += delta;
-                    }
-                });
-            });
-
-            return Object.values(map).sort((a, b) => a.currentBalance - b.currentBalance);
-        }
-
-        // ==================== ACTUALIZACIÓN DE VISTAS ====================
-        function refreshAllViews() {
-            renderSmartSuggestion();
-            renderRegisterFormMembers();
-            recalculatePreview();
-            renderBalancesView();
-            populateMonthSelectors();
-            renderHistory();
-            renderMonthlySummary();
-            renderTeamList();
-            lucide.createIcons();
-        }
-
-        // 1. Sugerencia Inteligente
-        function renderSmartSuggestion() {
-            const titleEl = document.getElementById('suggestion-title');
-            const subEl = document.getElementById('suggestion-subtitle');
-            const btnEl = document.getElementById('btn-apply-suggestion');
-
-            if (members.length === 0) {
-                titleEl.textContent = "Añade participantes para empezar";
-                subEl.textContent = "Ve a la pestaña 'Equipo' para dar de alta a los compañeros y el precio de su desayuno.";
-                btnEl.classList.add('hidden');
-                return;
-            }
-
-            const balances = calculateAllBalances();
-            // Filtrar entre los seleccionados hoy si hay alguno marcado, si no entre todos
-            let candidates = balances.filter(b => selectedParticipantIds.has(b.member.id));
-            if (candidates.length === 0) candidates = balances;
-
-            // El primero está ordenado por saldo más bajo (más negativo)
-            const nextPayer = candidates[0];
-            const bal = nextPayer.currentBalance;
-
-            titleEl.innerHTML = `Le toca a <span class="text-amber-400 underline decoration-amber-400/50">${escapeHtml(nextPayer.member.name)}</span>`;
-            if (bal < -0.01) {
-                subEl.textContent = `Tiene el saldo más bajo (${formatCurrency(bal)}). Es el turno ideal para equilibrar cuentas.`;
-            } else if (Math.abs(bal) <= 0.01) {
-                subEl.textContent = `Está en equilibrio (${formatCurrency(0)}). Cualquiera puede empezar ronda.`;
-            } else {
-                subEl.textContent = `Es quien menos saldo a favor acumula (${formatCurrency(bal)}).`;
-            }
-
-            btnEl.dataset.suggestedId = nextPayer.member.id;
-            btnEl.classList.remove('hidden');
-        }
-
-        window.applySuggestedPayer = function() {
-            const id = document.getElementById('btn-apply-suggestion').dataset.suggestedId;
-            if (id) {
-                document.getElementById('entry-payer').value = id;
-                recalculatePreview();
-                showToast("Pagador seleccionado automáticamente", "info");
-            }
-        };
-
-        // 2. Formulario de Registro Diario
-        function renderRegisterFormMembers() {
-            const payerSelect = document.getElementById('entry-payer');
-            const currentPayerVal = payerSelect.value;
-
-            payerSelect.innerHTML = `<option value="">Selecciona quién paga...</option>` +
-                members.map(m => `<option value="${m.id}">${escapeHtml(m.name)}</option>`).join('');
-
-            if (currentPayerVal && members.some(m => m.id === currentPayerVal)) {
-                payerSelect.value = currentPayerVal;
-            }
-
-            const checklist = document.getElementById('participants-checklist');
-            if (members.length === 0) {
-                checklist.innerHTML = `
-                    <div class="col-span-full text-center py-6 bg-slate-50 rounded-2xl border border-dashed border-slate-200">
-                        <p class="text-xs text-slate-500 mb-2">No hay miembros configurados en este grupo.</p>
-                        <button type="button" onclick="switchTab('team')" class="text-xs font-bold text-amber-600 underline">Configurar equipo ahora →</button>
-                    </div>`;
-                return;
-            }
-
-            checklist.innerHTML = members.map(m => {
-                const isSelected = selectedParticipantIds.has(m.id);
-                return `
-                    <button type="button" onclick="toggleParticipant('${m.id}')" 
-                        class="flex items-center justify-between p-3 rounded-2xl border text-left transition active:scale-95 ${
-                            isSelected 
-                            ? 'bg-amber-50 border-amber-400 text-amber-950 shadow-2xs' 
-                            : 'bg-slate-50 border-slate-200/80 text-slate-500 opacity-75'
-                        }">
-                        <div class="min-w-0 pr-1">
-                            <div class="font-bold text-xs truncate">${escapeHtml(m.name)}</div>
-                            <div class="text-[11px] ${isSelected ? 'text-amber-700 font-semibold' : 'text-slate-400'}">${Number(m.defaultCost).toFixed(2)} €</div>
-                        </div>
-                        <div class="w-5 h-5 rounded-full flex items-center justify-center shrink-0 ${
-                            isSelected ? 'bg-amber-500 text-white' : 'bg-slate-200 text-transparent'
-                        }">
-                            <i data-lucide="check" class="w-3.5 h-3.5 stroke-[3]"></i>
-                        </div>
-                    </button>
-                `;
-            }).join('');
-
-            document.getElementById('selected-count').textContent = selectedParticipantIds.size;
-        }
-
-        window.toggleParticipant = function(memberId) {
-            if (selectedParticipantIds.has(memberId)) {
-                selectedParticipantIds.delete(memberId);
-            } else {
-                selectedParticipantIds.add(memberId);
-            }
-            renderRegisterFormMembers();
-            renderSmartSuggestion();
-            recalculatePreview();
-            lucide.createIcons();
-        };
-
-        window.toggleAllParticipants = function(selectAll) {
-            if (selectAll) {
-                members.forEach(m => selectedParticipantIds.add(m.id));
-            } else {
-                selectedParticipantIds.clear();
-            }
-            renderRegisterFormMembers();
-            renderSmartSuggestion();
-            recalculatePreview();
-            lucide.createIcons();
-        };
-
-        window.onManualAmountInput = function() {
-            manualAmountEdited = true;
-            recalculatePreview();
-        };
-
-        window.syncAmountToTheoretical = function() {
-            manualAmountEdited = false;
-            recalculatePreview();
-        };
-
-        window.recalculatePreview = function() {
-            const selectedMembers = members.filter(m => selectedParticipantIds.has(m.id));
-            const theoreticalSum = selectedMembers.reduce((sum, m) => sum + (Number(m.defaultCost) || 0), 0);
-
-            document.getElementById('theoretical-sum').textContent = `${theoreticalSum.toFixed(2)} €`;
-
-            const amountInput = document.getElementById('entry-amount');
-            if (!manualAmountEdited) {
-                amountInput.value = theoreticalSum > 0 ? theoreticalSum.toFixed(2) : '';
-            }
-
-            const payerId = document.getElementById('entry-payer').value;
-            const totalPaid = parseFloat(amountInput.value) || 0;
-            const previewBox = document.getElementById('impact-preview');
-            const impactList = document.getElementById('impact-list');
-
-            if (!payerId || totalPaid <= 0 || selectedMembers.length === 0) {
-                previewBox.classList.add('hidden');
-                return;
-            }
-
-            const mockEntry = {
-                payerId,
-                totalPaid,
-                participants: selectedMembers.map(m => ({ id: m.id, name: m.name, cost: Number(m.defaultCost) || 0 }))
-            };
-            const deltas = computeEntryDeltas(mockEntry);
-
-            const badges = Object.entries(deltas).map(([mId, delta]) => {
-                const member = members.find(m => m.id === mId);
-                if (!member) return '';
-                const isPos = delta >= 0;
-                return `<span class="px-2 py-0.5 rounded-lg font-semibold ${
-                    isPos ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'
-                }">${escapeHtml(member.name)}: ${isPos ? '+' : ''}${delta.toFixed(2)}€</span>`;
-            }).join('');
-
-            impactList.innerHTML = badges;
-            previewBox.classList.remove('hidden');
-        };
-
-        // Guardar o Actualizar Desayuno
-        window.saveBreakfastEntry = async function() {
-            if (!currentUser) return;
-
-            const date = document.getElementById('entry-date').value;
-            const payerId = document.getElementById('entry-payer').value;
-            const totalPaid = parseFloat(document.getElementById('entry-amount').value);
-            const note = document.getElementById('entry-note').value.trim();
-
-            if (!date) {
-                showToast("Selecciona una fecha válida", "error");
-                return;
-            }
-            if (!payerId) {
-                showToast("Indica quién ha pagado el desayuno", "error");
-                return;
-            }
-            if (selectedParticipantIds.size === 0) {
-                showToast("Marca al menos un participante", "error");
-                return;
-            }
-            if (isNaN(totalPaid) || totalPaid <= 0) {
-                showToast("Introduce un importe pagado mayor que 0 €", "error");
-                return;
-            }
-
-            const participantsSnapshot = members
-                .filter(m => selectedParticipantIds.has(m.id))
-                .map(m => ({
-                    id: m.id,
-                    name: m.name,
-                    cost: Number(m.defaultCost) || 0
-                }));
-
-            const entryData = {
-                date,
-                monthKey: date.substring(0, 7), // YYYY-MM
-                payerId,
-                totalPaid: Math.round(totalPaid * 100) / 100,
-                participants: participantsSnapshot,
-                note,
-                updatedAt: Date.now()
-            };
-
-            const btn = document.getElementById('btn-save-entry');
-            btn.disabled = true;
-
-            try {
-                if (editingEntryId) {
-                    const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'breakfast_entries', editingEntryId);
-                    await updateDoc(docRef, entryData);
-                    showToast("Registro actualizado correctamente", "success");
-                } else {
-                    const docId = `${currentRoom}_entry_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
-                    entryData.createdAt = Date.now();
-                    const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'breakfast_entries', docId);
-                    await setDoc(docRef, entryData);
-                    showToast("¡Desayuno registrado y sincronizado!", "success");
-                }
-                resetForm();
-            } catch (err) {
-                console.error("Error guardando desayuno:", err);
-                showToast("Error al guardar en la nube", "error");
-            } finally {
-                btn.disabled = false;
-            }
-        };
-
-        window.resetForm = function() {
-            editingEntryId = null;
-            manualAmountEdited = false;
-            setupDefaultDate();
-            document.getElementById('entry-payer').value = '';
-            document.getElementById('entry-note').value = '';
-            document.getElementById('form-mode-title').innerHTML = `<i data-lucide="croissant" class="w-5 h-5 text-amber-500"></i><span>Nuevo Desayuno</span>`;
-            document.getElementById('btn-save-text').textContent = "Guardar Desayuno";
-            document.getElementById('btn-cancel-edit').classList.add('hidden');
-            
-            selectedParticipantIds.clear();
-            members.forEach(m => selectedParticipantIds.add(m.id));
-            renderRegisterFormMembers();
-            recalculatePreview();
-            lucide.createIcons();
-        };
-
-        // 3. Vista de Saldos
-        function renderBalancesView() {
-            const list = document.getElementById('balances-list');
-            const totalMonthEl = document.getElementById('balances-month-total');
-
-            const totalSpent = entries.reduce((sum, e) => sum + (Number(e.totalPaid) || 0), 0);
-            totalMonthEl.textContent = `${totalSpent.toFixed(2)} €`;
-
-            if (members.length === 0) {
-                list.innerHTML = `<p class="text-center text-sm text-slate-400 py-8">Añade participantes en la pestaña Equipo para ver sus saldos.</p>`;
-                return;
-            }
-
-            const balances = calculateAllBalances();
-            list.innerHTML = balances.map((item, index) => {
-                const bal = item.currentBalance;
-                const isPositive = bal > 0.005;
-                const isNegative = bal < -0.005;
-
-                let badgeClass = "bg-slate-100 text-slate-700";
-                let borderClass = "border-slate-200/80";
-                let statusText = "Al día";
-
-                if (isPositive) {
-                    badgeClass = "bg-emerald-100 text-emerald-800";
-                    borderClass = "border-emerald-200";
-                    statusText = "A favor";
-                } else if (isNegative) {
-                    badgeClass = "bg-rose-100 text-rose-800";
-                    borderClass = "border-rose-200";
-                    statusText = "Debe";
-                }
-
-                return `
-                    <div class="p-4 rounded-2xl border ${borderClass} bg-white flex items-center justify-between gap-3">
-                        <div class="flex items-center gap-3 min-w-0">
-                            <div class="w-10 h-10 rounded-2xl flex items-center justify-center font-extrabold text-sm shrink-0 ${
-                                index === 0 && isNegative ? 'bg-amber-500 text-white shadow-sm' : 'bg-slate-100 text-slate-600'
-                            }">
-                                ${escapeHtml(item.member.name.substring(0, 2).toUpperCase())}
-                            </div>
-                            <div class="min-w-0">
-                                <div class="flex items-center gap-2">
-                                    <span class="font-bold text-slate-800 text-sm truncate">${escapeHtml(item.member.name)}</span>
-                                    ${index === 0 && isNegative ? '<span class="text-[10px] font-bold bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full">Le toca</span>' : ''}
-                                </div>
-                                <div class="text-[11px] text-slate-400 mt-0.5">
-                                    Tarifa: ${Number(item.member.defaultCost).toFixed(2)}€ · Arrastre: ${formatCurrency(item.carryOver)}
-                                </div>
-                            </div>
-                        </div>
-                        <div class="text-right shrink-0">
-                            <span class="inline-block px-3 py-1 rounded-xl font-extrabold text-base ${badgeClass}">
-                                ${formatCurrency(bal)}
-                            </span>
-                            <span class="block text-[10px] font-semibold text-slate-400 mt-0.5">${statusText}</span>
-                        </div>
-                    </div>
-                `;
-            }).join('');
-        }
-
-        // 4. Vista de Historial Modificable
-        function populateMonthSelectors() {
-            const monthsSet = new Set();
-            const currentMonth = new Date().toISOString().substring(0, 7);
-            monthsSet.add(currentMonth);
-            entries.forEach(e => {
-                if (e.monthKey) monthsSet.add(e.monthKey);
-            });
-
-            const sortedMonths = Array.from(monthsSet).sort().reverse();
-
-            const historyFilter = document.getElementById('history-month-filter');
-            const prevHistoryVal = historyFilter.value;
-            historyFilter.innerHTML = `<option value="ALL">Todos los registros (${entries.length})</option>` +
-                sortedMonths.map(m => `<option value="${m}">${formatMonthLabel(m)}</option>`).join('');
-            if (prevHistoryVal && (prevHistoryVal === 'ALL' || sortedMonths.includes(prevHistoryVal))) {
-                historyFilter.value = prevHistoryVal;
-            }
-
-            const summarySelect = document.getElementById('summary-month-select');
-            const prevSummaryVal = summarySelect.value;
-            summarySelect.innerHTML = sortedMonths.map(m => `<option value="${m}">${formatMonthLabel(m)}</option>`).join('');
-            if (prevSummaryVal && sortedMonths.includes(prevSummaryVal)) {
-                summarySelect.value = prevSummaryVal;
-            }
-        }
-
-        window.renderHistory = function() {
-            const filter = document.getElementById('history-month-filter').value;
-            const list = document.getElementById('history-list');
-
-            const filtered = filter === 'ALL' 
-                ? entries 
-                : entries.filter(e => e.monthKey === filter);
-
-            if (filtered.length === 0) {
-                list.innerHTML = `
-                    <div class="bg-white rounded-3xl p-10 text-center border border-slate-200/80">
-                        <i data-lucide="coffee" class="w-10 h-10 text-slate-300 mx-auto mb-2"></i>
-                        <p class="text-sm font-semibold text-slate-500">No hay desayunos registrados en este periodo</p>
-                    </div>`;
-                lucide.createIcons();
-                return;
-            }
-
-            list.innerHTML = filtered.map(entry => {
-                const payer = members.find(m => m.id === entry.payerId);
-                const payerName = payer ? payer.name : 'Desconocido';
-                const partsNames = (entry.participants || []).map(p => p.name).join(', ');
-
-                return `
-                    <div class="bg-white rounded-3xl p-4 shadow-xs border border-slate-200/80 space-y-2.5">
-                        <div class="flex items-start justify-between gap-2">
-                            <div>
-                                <div class="flex items-center gap-2">
-                                    <span class="text-xs font-bold text-amber-700 bg-amber-50 px-2.5 py-0.5 rounded-lg">${formatDateES(entry.date)}</span>
-                                    <span class="text-xs text-slate-400">Pagó <strong class="text-slate-700">${escapeHtml(payerName)}</strong></span>
-                                </div>
-                                <p class="text-xs text-slate-500 mt-1.5 leading-relaxed">
-                                    <span class="font-semibold text-slate-700">${(entry.participants || []).length} pers:</span> ${escapeHtml(partsNames)}
-                                </p>
-                                ${entry.note ? `<p class="text-[11px] text-amber-700 italic mt-1">"${escapeHtml(entry.note)}"</p>` : ''}
-                            </div>
-                            <div class="text-right shrink-0">
-                                <span class="font-extrabold text-base text-slate-900 block">${Number(entry.totalPaid).toFixed(2)} €</span>
-                                <div class="flex items-center justify-end gap-1 mt-1.5">
-                                    <button onclick="editEntry('${entry.id}')" title="Editar registro" class="p-1.5 text-slate-500 hover:text-amber-600 hover:bg-amber-50 rounded-lg transition">
-                                        <i data-lucide="pencil" class="w-4 h-4"></i>
-                                    </button>
-                                    <button onclick="confirmDeleteEntry('${entry.id}')" title="Eliminar registro" class="p-1.5 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition">
-                                        <i data-lucide="trash-2" class="w-4 h-4"></i>
-                                    </button>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                `;
-            }).join('');
-            lucide.createIcons();
-        };
-
-        window.editEntry = function(entryId) {
-            const entry = entries.find(e => e.id === entryId);
-            if (!entry) return;
-
-            editingEntryId = entryId;
-            manualAmountEdited = true;
-
-            document.getElementById('entry-date').value = entry.date;
-            document.getElementById('entry-payer').value = entry.payerId;
-            document.getElementById('entry-amount').value = Number(entry.totalPaid).toFixed(2);
-            document.getElementById('entry-note').value = entry.note || '';
-
-            selectedParticipantIds.clear();
-            (entry.participants || []).forEach(p => {
-                if (members.some(m => m.id === p.id)) {
-                    selectedParticipantIds.add(p.id);
-                }
-            });
-
-            document.getElementById('form-mode-title').innerHTML = `<i data-lucide="pencil" class="w-5 h-5 text-amber-500"></i><span>Editando Desayuno (${formatDateES(entry.date)})</span>`;
-            document.getElementById('btn-save-text').textContent = "Actualizar Registro";
-            document.getElementById('btn-cancel-edit').classList.remove('hidden');
-
-            switchTab('register');
-            renderRegisterFormMembers();
-            recalculatePreview();
-            lucide.createIcons();
-            window.scrollTo({ top: 0, behavior: 'smooth' });
-        };
-
-        window.confirmDeleteEntry = function(entryId) {
-            const entry = entries.find(e => e.id === entryId);
-            if (!entry) return;
-
-            openModal(`
-                <div class="text-center space-y-4">
-                    <div class="w-12 h-12 bg-rose-100 text-rose-600 rounded-2xl flex items-center justify-center mx-auto">
-                        <i data-lucide="trash-2" class="w-6 h-6"></i>
-                    </div>
-                    <div>
-                        <h3 class="font-bold text-lg text-slate-800">¿Eliminar este desayuno?</h3>
-                        <p class="text-xs text-slate-500 mt-1">Se borrará el registro del <strong>${formatDateES(entry.date)}</strong> (${Number(entry.totalPaid).toFixed(2)} €) y los saldos se recalcularán automáticamente.</p>
-                    </div>
-                    <div class="flex gap-2.5 pt-2">
-                        <button onclick="closeModal()" class="flex-1 py-3 rounded-xl font-semibold text-sm bg-slate-100 text-slate-700 hover:bg-slate-200 transition">Cancelar</button>
-                        <button onclick="deleteEntry('${entryId}')" class="flex-1 py-3 rounded-xl font-bold text-sm bg-rose-600 text-white hover:bg-rose-500 transition">Eliminar</button>
-                    </div>
-                </div>
-            `);
-        };
-
-        window.deleteEntry = async function(entryId) {
-            closeModal();
-            try {
-                const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'breakfast_entries', entryId);
-                await deleteDoc(docRef);
-                showToast("Registro eliminado", "info");
-            } catch (err) {
-                console.error("Error eliminando:", err);
-                showToast("No se pudo eliminar el registro", "error");
-            }
-        };
-
-        // 5. Resumen Mensual y Cierre de Mes con Arrastre
-        window.renderMonthlySummary = function() {
-            const monthKey = document.getElementById('summary-month-select').value;
-            const monthEntries = entries.filter(e => e.monthKey === monthKey);
-
-            const totalSpent = monthEntries.reduce((sum, e) => sum + (Number(e.totalPaid) || 0), 0);
-            const count = monthEntries.length;
-            const avg = count > 0 ? totalSpent / count : 0;
-
-            document.getElementById('summary-total-spent').textContent = `${totalSpent.toFixed(2)} €`;
-            document.getElementById('summary-count').textContent = count;
-            document.getElementById('summary-avg').textContent = `${avg.toFixed(2)} €`;
-
-            // Calcular estadísticas solo de ese mes
-            const monthStats = {};
-            members.forEach(m => {
-                monthStats[m.id] = { paid: 0, consumed: 0, netMonth: 0 };
-            });
-
-            monthEntries.forEach(entry => {
-                const totalPaid = Number(entry.totalPaid) || 0;
-                const parts = entry.participants || [];
-                const theoreticalSum = parts.reduce((acc, p) => acc + (Number(p.cost) || 0), 0);
-
-                if (monthStats[entry.payerId]) {
-                    monthStats[entry.payerId].paid += totalPaid;
-                }
-
-                parts.forEach(p => {
-                    if (monthStats[p.id]) {
-                        const share = theoreticalSum > 0 
-                            ? totalPaid * ((Number(p.cost) || 0) / theoreticalSum)
-                            : totalPaid / parts.length;
-                        monthStats[p.id].consumed += share;
-                    }
-                });
-
-                const deltas = computeEntryDeltas(entry);
-                Object.entries(deltas).forEach(([mId, delta]) => {
-                    if (monthStats[mId]) {
-                        monthStats[mId].netMonth += delta;
-                    }
-                });
-            });
-
-            const allBalances = calculateAllBalances();
-            const tbody = document.getElementById('summary-table-body');
-
-            if (members.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="5" class="py-6 text-center text-xs text-slate-400">Sin miembros registrados</td></tr>`;
-                return;
-            }
-
-            tbody.innerHTML = members.map(m => {
-                const st = monthStats[m.id] || { paid: 0, consumed: 0, netMonth: 0 };
-                const totalObj = allBalances.find(b => b.member.id === m.id);
-                const totalBal = totalObj ? totalObj.currentBalance : 0;
-
-                return `
-                    <tr>
-                        <td class="py-3 font-bold text-slate-800">${escapeHtml(m.name)}</td>
-                        <td class="py-3 text-right text-slate-600">${st.paid.toFixed(2)}€</td>
-                        <td class="py-3 text-right text-slate-600">${st.consumed.toFixed(2)}€</td>
-                        <td class="py-3 text-right font-semibold ${st.netMonth >= 0 ? 'text-emerald-600' : 'text-rose-600'}">${formatCurrency(st.netMonth)}</td>
-                        <td class="py-3 text-right font-extrabold ${totalBal >= 0 ? 'text-emerald-700' : 'text-rose-700'}">${formatCurrency(totalBal)}</td>
-                    </tr>
-                `;
-            }).join('');
-        };
-
-        // Copiar resumen formateado para WhatsApp
-        window.copyWhatsAppSummary = function() {
-            const monthKey = document.getElementById('summary-month-select').value;
-            const monthEntries = entries.filter(e => e.monthKey === monthKey);
-            const totalSpent = monthEntries.reduce((sum, e) => sum + (Number(e.totalPaid) || 0), 0);
-            const balances = calculateAllBalances();
-
-            let text = `☕ *RESUMEN DESAYUNOS (${formatMonthLabel(monthKey).toUpperCase()})* ☕\n`;
-            text += `📅 Desayunos realizados: ${monthEntries.length}\n`;
-            text += `💶 Gasto total del mes: ${totalSpent.toFixed(2)} €\n\n`;
-            text += `📊 *SALDOS ACUMULADOS ACTUALES:*\n`;
-
-            balances.forEach(b => {
-                const icon = b.currentBalance > 0.01 ? '🟢' : (b.currentBalance < -0.01 ? '🔴' : '⚪');
-                text += `${icon} *${b.member.name}*: ${formatCurrency(b.currentBalance)}\n`;
-            });
-
-            if (balances.length > 0 && balances[0].currentBalance < -0.01) {
-                text += `\n👉 *Próximo turno sugerido:* ${balances[0].member.name}`;
-            }
-
-            copyToClipboard(text);
-            showToast("Resumen copiado listo para pegar en WhatsApp", "success");
-        };
-
-        // Flujo de Cierre de Mes con Arrastre de Diferencias
-        window.openCloseMonthModal = function() {
-            if (members.length === 0) {
-                showToast("No hay participantes para cerrar cuentas", "error");
-                return;
-            }
-            if (entries.length === 0) {
-                showToast("No hay desayunos registrados para cerrar", "info");
-                return;
-            }
-
-            const balances = calculateAllBalances();
-            const monthKey = document.getElementById('summary-month-select').value;
-
-            const previewRows = balances.map(b => `
-                <div class="flex justify-between text-xs py-1 border-b border-slate-100 last:border-0">
-                    <span class="font-semibold text-slate-700">${escapeHtml(b.member.name)}</span>
-                    <span class="font-bold ${b.currentBalance >= 0 ? 'text-emerald-600' : 'text-rose-600'}">${formatCurrency(b.currentBalance)}</span>
-                </div>
-            `).join('');
-
-            openModal(`
-                <div class="space-y-4">
-                    <div class="flex items-center gap-3">
-                        <div class="w-11 h-11 bg-amber-100 text-amber-600 rounded-2xl flex items-center justify-center shrink-0">
-                            <i data-lucide="archive" class="w-6 h-6"></i>
-                        </div>
-                        <div>
-                            <h3 class="font-bold text-base text-slate-800">Cerrar Mes y Pasar Diferencias</h3>
-                            <p class="text-xs text-slate-500">Se archivará el resumen y los contadores empezarán de cero arrastrando únicamente el saldo neto.</p>
-                        </div>
-                    </div>
-
-                    <div class="bg-slate-50 rounded-2xl p-3.5 border border-slate-200/80">
-                        <p class="text-[11px] font-bold uppercase text-slate-400 mb-2">Saldos iniciales del próximo mes:</p>
-                        ${previewRows}
-                    </div>
-
-                    <p class="text-[11px] text-slate-500 leading-relaxed">
-                        <strong>Nota:</strong> Los registros diarios actuales se archivarán en el cierre para mantener la app rápida y limpia, conservando exactamente estas diferencias.
-                    </p>
-
-                    <div class="flex gap-2.5 pt-1">
-                        <button onclick="closeModal()" class="flex-1 py-3 rounded-xl font-semibold text-sm bg-slate-100 text-slate-700 hover:bg-slate-200 transition">Cancelar</button>
-                        <button onclick="executeMonthClosure('${monthKey}')" class="flex-1 py-3 rounded-xl font-bold text-sm bg-slate-900 text-white hover:bg-slate-800 transition">Confirmar Cierre</button>
-                    </div>
-                </div>
-            `);
-        };
-
-        window.executeMonthClosure = async function(monthKey) {
-            closeModal();
-            try {
-                const balances = calculateAllBalances();
-                const totalSpent = entries.reduce((sum, e) => sum + (Number(e.totalPaid) || 0), 0);
-
-                const batch = writeBatch(db);
-
-                // 1. Guardar instantánea del cierre mensual
-                const closureId = `${currentRoom}_closure_${Date.now()}`;
-                const closureRef = doc(db, 'artifacts', appId, 'public', 'data', 'breakfast_closures', closureId);
-                batch.set(closureRef, {
-                    monthKey,
-                    closedAt: Date.now(),
-                    totalSpent: Math.round(totalSpent * 100) / 100,
-                    count: entries.length,
-                    balancesSnapshot: balances.map(b => ({
-                        id: b.member.id,
-                        name: b.member.name,
-                        carriedBalance: Math.round(b.currentBalance * 100) / 100
-                    }))
-                });
-
-                // 2. Actualizar el saldo arrastrado (carryOverBalance) de cada miembro
-                balances.forEach(b => {
-                    const memberRef = doc(db, 'artifacts', appId, 'public', 'data', 'breakfast_members', b.member.id);
-                    batch.update(memberRef, {
-                        carryOverBalance: Math.round(b.currentBalance * 100) / 100
-                    });
-                });
-
-                // 3. Eliminar registros diarios ya consolidados en el cierre
-                entries.forEach(e => {
-                    const entryRef = doc(db, 'artifacts', appId, 'public', 'data', 'breakfast_entries', e.id);
-                    batch.delete(entryRef);
-                });
-
-                await batch.commit();
-                showToast("¡Mes cerrado! Saldos arrastrados correctamente.", "success");
-            } catch (err) {
-                console.error("Error al cerrar mes:", err);
-                showToast("Error al procesar el cierre de mes", "error");
-            }
-        };
-
-        function renderClosuresList() {
-            const container = document.getElementById('closures-list');
-            if (closures.length === 0) {
-                container.innerHTML = `<p class="text-xs text-slate-400 italic">Aún no se ha realizado ningún cierre mensual.</p>`;
-                return;
-            }
-
-            container.innerHTML = closures.map(c => {
-                const dateStr = new Date(c.closedAt).toLocaleDateString('es-ES');
-                const badges = (c.balancesSnapshot || []).map(b => `
-                    <span class="text-[11px] px-2 py-0.5 rounded-md font-semibold ${
-                        b.carriedBalance >= 0 ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'
-                    }">${escapeHtml(b.name)}: ${formatCurrency(b.carriedBalance)}</span>
-                `).join('');
-
-                return `
-                    <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/70 space-y-2">
-                        <div class="flex items-center justify-between">
-                            <span class="font-bold text-xs text-slate-800">Cierre ${formatMonthLabel(c.monthKey)}</span>
-                            <span class="text-[11px] text-slate-400">Archivado el ${dateStr} · ${Number(c.totalSpent).toFixed(2)}€ (${c.count} días)</span>
-                        </div>
-                        <div class="flex flex-wrap gap-1.5">${badges}</div>
-                    </div>
-                `;
-            }).join('');
-        }
-
-        // 6. Gestión de Equipo y Tarifas
-        window.addMember = async function() {
-            if (!currentUser) return;
-            const nameInput = document.getElementById('new-member-name');
-            const costInput = document.getElementById('new-member-cost');
-            const initialInput = document.getElementById('new-member-initial');
-
-            const name = nameInput.value.trim();
-            const cost = parseFloat(costInput.value);
-            const initial = parseFloat(initialInput.value) || 0;
-
-            if (!name) {
-                showToast("Escribe el nombre del participante", "error");
-                return;
-            }
-            if (isNaN(cost) || cost < 0) {
-                showToast("Indica un precio válido para el desayuno", "error");
-                return;
-            }
-
-            try {
-                const memberId = `${currentRoom}_member_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
-                const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'breakfast_members', memberId);
-                await setDoc(docRef, {
-                    name,
-                    defaultCost: Math.round(cost * 100) / 100,
-                    carryOverBalance: Math.round(initial * 100) / 100,
-                    createdAt: Date.now()
-                });
-
-                selectedParticipantIds.add(memberId);
-                nameInput.value = '';
-                costInput.value = '';
-                initialInput.value = '0';
-                showToast(`${name} añadido al grupo`, "success");
-            } catch (err) {
-                console.error("Error añadiendo miembro:", err);
-                showToast("Error al guardar el participante", "error");
-            }
-        };
-
-        function renderTeamList() {
-            const list = document.getElementById('team-list');
-            document.getElementById('team-count-badge').textContent = members.length;
-
-            if (members.length === 0) {
-                list.innerHTML = `<p class="text-xs text-slate-400 py-4 text-center">No hay miembros todavía. Añade al primero arriba.</p>`;
-                return;
-            }
-
-            list.innerHTML = members.map(m => `
-                <div class="py-3.5 flex items-center justify-between gap-3">
-                    <div>
-                        <p class="font-bold text-sm text-slate-800">${escapeHtml(m.name)}</p>
-                        <p class="text-xs text-slate-500">
-                            Desayuno habitual: <strong class="text-amber-700">${Number(m.defaultCost).toFixed(2)} €</strong>
-                            · Saldo inicial: <span class="font-semibold">${formatCurrency(m.carryOverBalance || 0)}</span>
-                        </p>
-                    </div>
-                    <div class="flex items-center gap-1">
-                        <button onclick="openEditMemberModal('${m.id}')" class="p-2 text-slate-500 hover:text-amber-600 hover:bg-amber-50 rounded-xl transition">
-                            <i data-lucide="pencil" class="w-4 h-4"></i>
-                        </button>
-                        <button onclick="confirmDeleteMember('${m.id}')" class="p-2 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-xl transition">
-                            <i data-lucide="trash-2" class="w-4 h-4"></i>
-                        </button>
-                    </div>
-                </div>
-            `).join('');
-            lucide.createIcons();
-        }
-
-        window.openEditMemberModal = function(memberId) {
-            const m = members.find(x => x.id === memberId);
-            if (!m) return;
-
-            openModal(`
-                <div class="space-y-4">
-                    <h3 class="font-bold text-lg text-slate-800">Editar Participante</h3>
-                    <div class="space-y-3">
-                        <div>
-                            <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Nombre</label>
-                            <input type="text" id="edit-m-name" value="${escapeHtml(m.name)}" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm font-semibold">
-                        </div>
-                        <div>
-                            <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Precio Desayuno (€)</label>
-                            <input type="number" step="0.05" id="edit-m-cost" value="${Number(m.defaultCost).toFixed(2)}" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm font-bold">
-                        </div>
-                        <div>
-                            <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Saldo Arrastre / Ajuste (€)</label>
-                            <input type="number" step="0.01" id="edit-m-carry" value="${Number(m.carryOverBalance || 0).toFixed(2)}" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm font-semibold">
-                        </div>
-                    </div>
-                    <div class="flex gap-2.5 pt-2">
-                        <button onclick="closeModal()" class="flex-1 py-3 rounded-xl font-semibold text-sm bg-slate-100 text-slate-700">Cancelar</button>
-                        <button onclick="saveMemberEdit('${m.id}')" class="flex-1 py-3 rounded-xl font-bold text-sm bg-amber-600 text-white">Guardar</button>
-                    </div>
-                </div>
-            `);
-        };
-
-        window.saveMemberEdit = async function(memberId) {
-            const name = document.getElementById('edit-m-name').value.trim();
-            const cost = parseFloat(document.getElementById('edit-m-cost').value);
-            const carry = parseFloat(document.getElementById('edit-m-carry').value) || 0;
-
-            if (!name || isNaN(cost) || cost < 0) {
-                showToast("Revisa los datos introducidos", "error");
-                return;
-            }
-
-            closeModal();
-            try {
-                const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'breakfast_members', memberId);
-                await updateDoc(docRef, {
-                    name,
-                    defaultCost: Math.round(cost * 100) / 100,
-                    carryOverBalance: Math.round(carry * 100) / 100
-                });
-                showToast("Datos actualizados", "success");
-            } catch (err) {
-                console.error("Error editando miembro:", err);
-                showToast("Error al actualizar", "error");
-            }
-        };
-
-        window.confirmDeleteMember = function(memberId) {
-            const m = members.find(x => x.id === memberId);
-            if (!m) return;
-
-            openModal(`
-                <div class="text-center space-y-4">
-                    <h3 class="font-bold text-lg text-slate-800">¿Eliminar a ${escapeHtml(m.name)}?</h3>
-                    <p class="text-xs text-slate-500">Dejará de aparecer en la lista de participantes habituales.</p>
-                    <div class="flex gap-2.5">
-                        <button onclick="closeModal()" class="flex-1 py-3 rounded-xl font-semibold text-sm bg-slate-100 text-slate-700">Cancelar</button>
-                        <button onclick="deleteMember('${memberId}')" class="flex-1 py-3 rounded-xl font-bold text-sm bg-rose-600 text-white">Eliminar</button>
-                    </div>
-                </div>
-            `);
-        };
-
-        window.deleteMember = async function(memberId) {
-            closeModal();
-            try {
-                const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'breakfast_members', memberId);
-                await deleteDoc(docRef);
-                selectedParticipantIds.delete(memberId);
-                showToast("Participante eliminado", "info");
-            } catch (err) {
-                console.error("Error eliminando miembro:", err);
-                showToast("Error al eliminar", "error");
-            }
-        };
-
-        // ==================== GESTIÓN DE SALA COMPARTIDA ====================
-        window.openRoomModal = function() {
-            const shareUrl = `${window.location.origin}${window.location.pathname}#${currentRoom}`;
-            openModal(`
-                <div class="space-y-4">
-                    <div class="flex items-center gap-3">
-                        <div class="w-11 h-11 bg-amber-100 text-amber-600 rounded-2xl flex items-center justify-center shrink-0">
-                            <i data-lucide="share-2" class="w-6 h-6"></i>
-                        </div>
-                        <div>
-                            <h3 class="font-bold text-base text-slate-800">Grupo Sincronizado</h3>
-                            <p class="text-xs text-slate-500">Cualquier móvil con este código verá y actualizará los mismos desayunos.</p>
-                        </div>
-                    </div>
-
-                    <div class="bg-slate-50 p-3.5 rounded-2xl border border-slate-200 space-y-2">
-                        <label class="block text-[11px] font-bold text-slate-400 uppercase">Código de Grupo Actual</label>
-                        <div class="flex gap-2">
-                            <input type="text" id="room-code-input" value="${currentRoom}" class="flex-1 bg-white border border-slate-300 rounded-xl px-3 py-2 font-extrabold text-sm uppercase tracking-wider text-slate-800">
-                            <button onclick="changeRoomCode()" class="bg-amber-600 text-white font-bold text-xs px-4 py-2 rounded-xl hover:bg-amber-500 transition">Entrar</button>
-                        </div>
-                    </div>
-
-                    <button onclick="copyRoomLink('${shareUrl}')" class="w-full py-3 rounded-xl font-bold text-xs bg-slate-900 text-white flex items-center justify-center gap-2 hover:bg-slate-800 transition">
-                        <i data-lucide="link" class="w-4 h-4 text-amber-400"></i>
-                        <span>Copiar Enlace Directo para el Grupo</span>
-                    </button>
-
-                    <button onclick="closeModal()" class="w-full py-2.5 rounded-xl font-semibold text-xs text-slate-500 hover:bg-slate-100 transition">Cerrar</button>
-                </div>
-            `);
-        };
-
-        window.changeRoomCode = function() {
-            const val = document.getElementById('room-code-input').value.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '');
-            if (val.length < 2) {
-                showToast("El código debe tener al menos 2 caracteres", "error");
-                return;
-            }
-            setRoomInUrl(val);
-            selectedParticipantIds.clear();
-            resetForm();
-            closeModal();
-            subscribeToRoomData();
-            showToast(`Conectado al grupo: ${val}`, "success");
-        };
-
-        window.copyRoomLink = function(url) {
-            copyToClipboard(url);
-            showToast("Enlace copiado. Compártelo con tus compañeros.", "success");
-        };
-
-        // ==================== UTILIDADES UI Y FORMATEO ====================
-        window.switchTab = function(tabName) {
-            document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
-            document.getElementById(`tab-${tabName}`).classList.remove('hidden');
-
-            // Estilos navegación desktop
-            document.querySelectorAll('.nav-btn').forEach(btn => {
-                if (btn.dataset.tab === tabName) {
-                    btn.className = "nav-btn flex-1 py-2.5 px-4 rounded-xl font-bold text-sm flex items-center justify-center gap-2 transition bg-amber-500 text-white shadow-xs";
-                } else {
-                    btn.className = "nav-btn flex-1 py-2.5 px-4 rounded-xl font-semibold text-sm flex items-center justify-center gap-2 transition text-slate-600 hover:bg-slate-50";
-                }
-            });
-
-            // Estilos navegación móvil
-            document.querySelectorAll('.mobile-nav-btn').forEach(btn => {
-                if (btn.dataset.tab === tabName) {
-                    btn.className = "mobile-nav-btn flex flex-col items-center justify-center py-1.5 px-2 rounded-xl text-[11px] font-bold transition text-amber-600 bg-amber-50";
-                } else {
-                    btn.className = "mobile-nav-btn flex flex-col items-center justify-center py-1.5 px-2 rounded-xl text-[11px] font-medium transition text-slate-500";
-                }
-            });
-            lucide.createIcons();
-        };
-
-        function setupDefaultDate() {
-            const today = new Date();
-            const yyyy = today.getFullYear();
-            const mm = String(today.getMonth() + 1).padStart(2, '0');
-            const dd = String(today.getDate()).padStart(2, '0');
-            document.getElementById('entry-date').value = `${yyyy}-${mm}-${dd}`;
-        }
-
-        function formatCurrency(val) {
-            const num = Number(val) || 0;
-            const sign = num > 0.004 ? '+' : '';
-            return `${sign}${num.toFixed(2)} €`;
-        }
-
-        function formatDateES(isoDate) {
-            if (!isoDate) return '';
-            const [y, m, d] = isoDate.split('-');
+        function formatDateES(iso) {
+            if (!iso) return "";
+            const [y, m, d] = iso.split("-");
             return `${d}/${m}/${y}`;
         }
 
-        function formatMonthLabel(monthKey) {
-            if (!monthKey) return '';
-            const [y, m] = monthKey.split('-');
-            const months = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
-            return `${months[parseInt(m, 10) - 1] || m} ${y}`;
+        function getTodayISO() {
+            const now = new Date();
+            const y = now.getFullYear();
+            const m = String(now.getMonth() + 1).padStart(2, "0");
+            const d = String(now.getDate()).padStart(2, "0");
+            return `${y}-${m}-${d}`;
         }
 
-        function escapeHtml(str) {
-            if (!str) return '';
+        function escapeHTML(str) {
+            if (!str) return "";
             return String(str)
                 .replace(/&/g, "&amp;")
                 .replace(/</g, "&lt;")
@@ -1574,79 +431,1094 @@
                 .replace(/'/g, "&#039;");
         }
 
-        function copyToClipboard(text) {
-            const textarea = document.createElement('textarea');
-            textarea.value = text;
-            textarea.style.position = 'fixed';
-            textarea.style.opacity = '0';
-            document.body.appendChild(textarea);
-            textarea.select();
-            try {
-                document.execCommand('copy');
-            } catch (err) {
-                console.error('Error al copiar:', err);
+        // ==================== INICIALIZACIÓN Y CONEXIÓN FIRESTORE ====================
+        function detectInitialGroup() {
+            const params = new URLSearchParams(window.location.search);
+            const urlGroup = params.get("grupo");
+            const storedGroup = localStorage.getItem("desayunos_grupo_id");
+
+            const candidate = (urlGroup || storedGroup || "").trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "");
+            if (candidate.length >= 2) {
+                connectToGroup(candidate);
+            } else {
+                setConnectionStatus("waiting", "Sin grupo activo");
+                openGroupSelectorModal(false);
             }
-            document.body.removeChild(textarea);
         }
 
-        function openModal(htmlContent) {
-            const modal = document.getElementById('custom-modal');
-            const content = document.getElementById('modal-content');
-            content.innerHTML = htmlContent;
-            modal.classList.remove('hidden');
+        function setConnectionStatus(state, text) {
+            const dot = document.getElementById("status-dot");
+            const label = document.getElementById("status-text");
+            const errorBanner = document.getElementById("firestore-error-banner");
+
+            label.textContent = text;
+            if (state === "connected") {
+                dot.className = "w-2 h-2 rounded-full bg-emerald-400 shrink-0";
+                errorBanner.classList.add("hidden");
+            } else if (state === "connecting") {
+                dot.className = "w-2 h-2 rounded-full bg-amber-300 animate-pulse shrink-0";
+            } else if (state === "error") {
+                dot.className = "w-2 h-2 rounded-full bg-rose-500 shrink-0";
+                errorBanner.classList.remove("hidden");
+            } else {
+                dot.className = "w-2 h-2 rounded-full bg-stone-300 shrink-0";
+            }
+        }
+
+        window.connectToGroup = async function(rawCode) {
+            const code = String(rawCode || "").trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "");
+            if (code.length < 2) {
+                showToast("Introduce un código de al menos 2 caracteres", "error");
+                return;
+            }
+
+            currentGroupId = code;
+            localStorage.setItem("desayunos_grupo_id", code);
+            document.getElementById("header-group-label").textContent = code;
+
+            // Actualizar URL sin recargar
+            const newUrl = `${window.location.pathname}?grupo=${encodeURIComponent(code)}`;
+            window.history.replaceState({}, "", newUrl);
+
+            closeModal();
+            setConnectionStatus("connecting", `Conectando • ${code}...`);
+
+            if (unsubscribeGroup) {
+                unsubscribeGroup();
+                unsubscribeGroup = null;
+            }
+
+            const groupRef = doc(db, "grupos", code);
+
+            unsubscribeGroup = onSnapshot(groupRef, async (snapshot) => {
+                if (!snapshot.exists()) {
+                    try {
+                        await setDoc(groupRef, {
+                            members: [],
+                            entries: [],
+                            closures: [],
+                            updatedAt: serverTimestamp()
+                        });
+                    } catch (err) {
+                        handleFirestoreError(err);
+                    }
+                    return;
+                }
+
+                const data = snapshot.data() || {};
+                groupData = {
+                    members: Array.isArray(data.members) ? data.members : [],
+                    entries: Array.isArray(data.entries) ? data.entries : [],
+                    closures: Array.isArray(data.closures) ? data.closures : []
+                };
+
+                setConnectionStatus("connected", `Sincronizado • ${code}`);
+
+                // Inicializar selección de asistentes por defecto si está vacía
+                if (selectedAttendeeIds.size === 0 && groupData.members.length > 0) {
+                    groupData.members.forEach(m => selectedAttendeeIds.add(m.id));
+                } else {
+                    // Limpiar IDs que ya no existan
+                    const validIds = new Set(groupData.members.map(m => m.id));
+                    selectedAttendeeIds.forEach(id => {
+                        if (!validIds.has(id)) selectedAttendeeIds.delete(id);
+                    });
+                }
+
+                renderAllViews();
+            }, (error) => {
+                handleFirestoreError(error);
+            });
+        };
+
+        function handleFirestoreError(error) {
+            console.error("Error Firestore:", error);
+            setConnectionStatus("error", "Error de sincronización");
+            const detailEl = document.getElementById("firestore-error-detail");
+            if (error && error.code === "permission-denied") {
+                detailEl.textContent = "Permiso denegado por las reglas de seguridad de Firestore (permission-denied).";
+            } else {
+                detailEl.textContent = `Detalle técnico: ${error?.message || "Error de red o configuración"}`;
+            }
+        }
+
+        async function persistGroupData(newMembers, newEntries, newClosures) {
+            if (!currentGroupId) {
+                openGroupSelectorModal(false);
+                return false;
+            }
+            try {
+                const groupRef = doc(db, "grupos", currentGroupId);
+                await setDoc(groupRef, {
+                    members: newMembers,
+                    entries: newEntries,
+                    closures: newClosures,
+                    updatedAt: serverTimestamp()
+                }, { merge: true });
+                return true;
+            } catch (err) {
+                handleFirestoreError(err);
+                showToast("Error al guardar en la nube. Revisa permisos.", "error");
+                return false;
+            }
+        }
+
+        // ==================== MOTOR DE CÁLCULO ====================
+        /**
+         * Calcula el impacto neto de un desayuno sobre cada miembro.
+         * Quien paga suma el importe total pagado.
+         * Cada asistente resta su parte proporcional al coste de su desayuno habitual.
+         */
+        function calculateEntryDeltas(entry) {
+            const deltas = {};
+            const attendees = entry.attendees || [];
+            const totalPaid = round2(entry.totalPaid);
+            const payerId = entry.payerId;
+
+            if (payerId) {
+                deltas[payerId] = round2((deltas[payerId] || 0) + totalPaid);
+            }
+
+            if (attendees.length === 0) return deltas;
+
+            const sumRates = attendees.reduce((acc, a) => acc + (Number(a.cost) || 0), 0);
+
+            attendees.forEach(att => {
+                let share = 0;
+                if (sumRates > 0) {
+                    share = totalPaid * ((Number(att.cost) || 0) / sumRates);
+                } else {
+                    share = totalPaid / attendees.length;
+                }
+                deltas[att.id] = round2((deltas[att.id] || 0) - share);
+            });
+
+            return deltas;
+        }
+
+        /**
+         * Devuelve el resumen financiero completo de todos los miembros,
+         * ordenado de menor a mayor saldo neto actual.
+         */
+        function computeMemberBalances() {
+            const statsMap = {};
+
+            groupData.members.forEach(m => {
+                statsMap[m.id] = {
+                    member: m,
+                    paid: 0,
+                    consumed: 0,
+                    carryover: round2(m.carryover || 0),
+                    netBalance: round2(m.carryover || 0)
+                };
+            });
+
+            groupData.entries.forEach(entry => {
+                const totalPaid = round2(entry.totalPaid);
+                const attendees = entry.attendees || [];
+                const sumRates = attendees.reduce((acc, a) => acc + (Number(a.cost) || 0), 0);
+
+                if (statsMap[entry.payerId]) {
+                    statsMap[entry.payerId].paid = round2(statsMap[entry.payerId].paid + totalPaid);
+                }
+
+                attendees.forEach(att => {
+                    if (statsMap[att.id]) {
+                        const share = sumRates > 0
+                            ? totalPaid * ((Number(att.cost) || 0) / sumRates)
+                            : totalPaid / attendees.length;
+                        statsMap[att.id].consumed = round2(statsMap[att.id].consumed + share);
+                    }
+                });
+
+                const deltas = calculateEntryDeltas(entry);
+                Object.entries(deltas).forEach(([id, delta]) => {
+                    if (statsMap[id]) {
+                        statsMap[id].netBalance = round2(statsMap[id].netBalance + delta);
+                    }
+                });
+            });
+
+            return Object.values(statsMap).sort((a, b) => a.netBalance - b.netBalance);
+        }
+
+        // ==================== RENDERIZADO DE VISTAS ====================
+        function renderAllViews() {
+            renderSaldosView();
+            renderRegistrarView();
+            renderHistorialView();
+            renderEquipoView();
+            renderCierreView();
+            lucide.createIcons();
+        }
+
+        // 1. Vista Saldos
+        function renderSaldosView() {
+            const totalSpent = round2(groupData.entries.reduce((s, e) => s + (Number(e.totalPaid) || 0), 0));
+            document.getElementById("saldos-total-mes").textContent = formatEuro(totalSpent);
+            document.getElementById("saldos-count-mes").textContent = groupData.entries.length;
+
+            const balances = computeMemberBalances();
+            const nextTitle = document.getElementById("next-payer-title");
+            const nextSub = document.getElementById("next-payer-sub");
+            const quickBtn = document.getElementById("btn-quick-register");
+            const quickBtnText = document.getElementById("btn-quick-register-text");
+            const listEl = document.getElementById("saldos-list");
+
+            if (balances.length === 0) {
+                nextTitle.textContent = "Añade compañeros para empezar";
+                nextSub.textContent = "Ve a la pestaña Equipo y configura sus tarifas";
+                quickBtn.classList.add("hidden");
+                listEl.innerHTML = `
+                    <div class="text-center py-8 bg-stone-50 rounded-2xl border border-dashed border-stone-200">
+                        <p class="text-xs text-stone-500 mb-2">Todavía no hay participantes en este grupo.</p>
+                        <button onclick="switchTab('equipo')" class="text-xs font-extrabold text-amber-700 underline">Ir a Equipo para añadir personas →</button>
+                    </div>`;
+                return;
+            }
+
+            const suggested = balances[0];
+            nextTitle.textContent = `Le toca pagar a ${suggested.member.name}`;
+            nextSub.textContent = `Saldo actual: ${formatEuro(suggested.netBalance, true)} · Tarifa: ${formatEuro(suggested.member.cost)}`;
+            quickBtn.dataset.memberId = suggested.member.id;
+            quickBtnText.textContent = `Con ${suggested.member.name}`;
+            quickBtn.classList.remove("hidden");
+
+            const maxAbs = Math.max(...balances.map(b => Math.abs(b.netBalance)), 1);
+
+            listEl.innerHTML = balances.map((item, idx) => {
+                const net = item.netBalance;
+                const isPos = net > 0;
+                const isNeg = net < 0;
+                const pct = Math.min(100, Math.round((Math.abs(net) / maxAbs) * 100));
+
+                const badgeStyle = isPos
+                    ? "bg-emerald-100 text-emerald-800 border-emerald-200"
+                    : (isNeg ? "bg-rose-100 text-rose-800 border-rose-200" : "bg-stone-100 text-stone-700 border-stone-200");
+
+                const barColor = isPos ? "bg-emerald-500" : (isNeg ? "bg-rose-500" : "bg-stone-300");
+
+                return `
+                    <div class="p-4 rounded-2xl border border-stone-200/80 bg-stone-50/40 space-y-2.5">
+                        <div class="flex items-start justify-between gap-2">
+                            <div class="min-w-0">
+                                <div class="flex items-center gap-2">
+                                    <span class="font-extrabold text-sm sm:text-base text-stone-900 truncate">${escapeHTML(item.member.name)}</span>
+                                    ${idx === 0 && isNeg ? '<span class="text-[10px] font-extrabold uppercase bg-amber-100 text-amber-900 px-2 py-0.5 rounded-full">Le toca</span>' : ''}
+                                </div>
+                                <p class="text-[11px] text-stone-500 mt-0.5">
+                                    Tarifa: <strong>${formatEuro(item.member.cost)}</strong> · Arrastre: <strong>${formatEuro(item.carryover, true)}</strong>
+                                </p>
+                            </div>
+                            <div class="text-right shrink-0">
+                                <span class="inline-block px-3 py-1 rounded-xl border font-extrabold text-sm sm:text-base ${badgeStyle}">
+                                    ${formatEuro(net, true)}
+                                </span>
+                                <span class="block text-[10px] font-semibold text-stone-400 mt-0.5">
+                                    ${isPos ? 'A favor' : (isNeg ? 'Pendiente' : 'Equilibrado')}
+                                </span>
+                            </div>
+                        </div>
+
+                        <!-- Barra comparativa visual -->
+                        <div class="w-full h-1.5 bg-stone-200/70 rounded-full overflow-hidden">
+                            <div class="h-full ${barColor} rounded-full transition-all duration-300" style="width: ${pct}%"></div>
+                        </div>
+
+                        <div class="flex items-center justify-between text-[11px] text-stone-500 pt-0.5">
+                            <span>Pagado mes: <strong class="text-stone-700">${formatEuro(item.paid)}</strong></span>
+                            <span>Consumido mes: <strong class="text-stone-700">${formatEuro(item.consumed)}</strong></span>
+                        </div>
+                    </div>
+                `;
+            }).join("");
+        }
+
+        window.quickRegisterWithSuggested = function() {
+            const memberId = document.getElementById("btn-quick-register").dataset.memberId;
+            if (memberId) {
+                selectedPayerId = memberId;
+                isAmountManuallyEdited = false;
+                switchTab("registrar");
+            }
+        };
+
+        // 2. Vista Registrar
+        function renderRegistrarView() {
+            const dateInput = document.getElementById("reg-date");
+            if (!dateInput.value) dateInput.value = getTodayISO();
+
+            const balances = computeMemberBalances();
+            if ((!selectedPayerId || !groupData.members.some(m => m.id === selectedPayerId)) && balances.length > 0) {
+                selectedPayerId = balances[0].member.id;
+            }
+
+            const chipsContainer = document.getElementById("reg-payer-chips");
+            const attendeesGrid = document.getElementById("reg-attendees-grid");
+
+            if (groupData.members.length === 0) {
+                chipsContainer.innerHTML = `<p class="text-xs text-stone-400">Añade miembros en la pestaña Equipo primero.</p>`;
+                attendeesGrid.innerHTML = "";
+                recalculateRegistrarPreview();
+                return;
+            }
+
+            chipsContainer.innerHTML = groupData.members.map(m => {
+                const active = m.id === selectedPayerId;
+                return `
+                    <button type="button" onclick="selectPayer('${m.id}')" class="px-3.5 py-2 rounded-xl text-xs font-extrabold border transition active:scale-95 ${
+                        active
+                        ? "bg-amber-700 text-white border-amber-700 shadow-xs"
+                        : "bg-stone-50 text-stone-700 border-stone-200 hover:bg-stone-100"
+                    }">
+                        ${escapeHTML(m.name)}
+                    </button>
+                `;
+            }).join("");
+
+            attendeesGrid.innerHTML = groupData.members.map(m => {
+                const checked = selectedAttendeeIds.has(m.id);
+                return `
+                    <button type="button" onclick="toggleAttendee('${m.id}')" class="flex items-center justify-between p-3 rounded-2xl border text-left transition active:scale-95 ${
+                        checked
+                        ? "bg-amber-50 border-amber-400 text-amber-950 shadow-2xs"
+                        : "bg-stone-50 border-stone-200/80 text-stone-400"
+                    }">
+                        <div class="min-w-0 pr-1">
+                            <div class="font-bold text-xs truncate ${checked ? 'text-stone-900' : 'text-stone-500'}">${escapeHTML(m.name)}</div>
+                            <div class="text-[11px] font-semibold ${checked ? 'text-amber-700' : 'text-stone-400'}">${formatEuro(m.cost)}</div>
+                        </div>
+                        <div class="w-5 h-5 rounded-full flex items-center justify-center shrink-0 ${
+                            checked ? "bg-amber-600 text-white" : "bg-stone-200 text-transparent"
+                        }">
+                            <i data-lucide="check" class="w-3.5 h-3.5 stroke-[3]"></i>
+                        </div>
+                    </button>
+                `;
+            }).join("");
+
+            document.getElementById("reg-attendees-count").textContent = selectedAttendeeIds.size;
+            recalculateRegistrarPreview();
+        }
+
+        window.selectPayer = function(memberId) {
+            selectedPayerId = memberId;
+            renderRegistrarView();
+            lucide.createIcons();
+        };
+
+        window.toggleAttendee = function(memberId) {
+            if (selectedAttendeeIds.has(memberId)) {
+                selectedAttendeeIds.delete(memberId);
+            } else {
+                selectedAttendeeIds.add(memberId);
+            }
+            renderRegistrarView();
+            lucide.createIcons();
+        };
+
+        window.selectAllAttendees = function(flag) {
+            if (flag) {
+                groupData.members.forEach(m => selectedAttendeeIds.add(m.id));
+            } else {
+                selectedAttendeeIds.clear();
+            }
+            renderRegistrarView();
+            lucide.createIcons();
+        };
+
+        window.handleManualAmountChange = function() {
+            isAmountManuallyEdited = true;
+            recalculateRegistrarPreview();
+        };
+
+        window.resetManualAmount = function() {
+            isAmountManuallyEdited = false;
+            recalculateRegistrarPreview();
+        };
+
+        function recalculateRegistrarPreview() {
+            const attendees = groupData.members.filter(m => selectedAttendeeIds.has(m.id));
+            const theoreticalTotal = round2(attendees.reduce((sum, m) => sum + (Number(m.cost) || 0), 0));
+
+            document.getElementById("reg-theoretical-total").textContent = formatEuro(theoreticalTotal);
+
+            const amountInput = document.getElementById("reg-total-paid");
+            if (!isAmountManuallyEdited) {
+                amountInput.value = theoreticalTotal > 0 ? theoreticalTotal.toFixed(2) : "";
+            }
+
+            const paidVal = round2(parseFloat(amountInput.value) || 0);
+            const previewBox = document.getElementById("reg-preview-box");
+            const badgesContainer = document.getElementById("reg-preview-badges");
+
+            if (!selectedPayerId || paidVal <= 0 || attendees.length === 0) {
+                previewBox.classList.add("hidden");
+                return;
+            }
+
+            const mockEntry = {
+                payerId: selectedPayerId,
+                totalPaid: paidVal,
+                attendees: attendees.map(a => ({ id: a.id, name: a.name, cost: Number(a.cost) || 0 }))
+            };
+            const deltas = calculateEntryDeltas(mockEntry);
+
+            badgesContainer.innerHTML = Object.entries(deltas).map(([id, delta]) => {
+                const member = groupData.members.find(m => m.id === id);
+                if (!member) return "";
+                const isPos = delta >= 0;
+                return `
+                    <span class="px-2 py-0.5 rounded-lg text-[11px] font-bold ${
+                        isPos ? "bg-emerald-100 text-emerald-800" : "bg-rose-100 text-rose-800"
+                    }">
+                        ${escapeHTML(member.name)}: ${formatEuro(delta, true)}
+                    </span>
+                `;
+            }).join("");
+
+            previewBox.classList.remove("hidden");
+        }
+
+        window.saveNewBreakfast = async function() {
+            const date = document.getElementById("reg-date").value;
+            const totalPaid = round2(parseFloat(document.getElementById("reg-total-paid").value));
+            const note = document.getElementById("reg-note").value.trim();
+            const attendees = groupData.members
+                .filter(m => selectedAttendeeIds.has(m.id))
+                .map(m => ({ id: m.id, name: m.name, cost: round2(m.cost) }));
+
+            if (!date) {
+                showToast("Selecciona una fecha", "error");
+                return;
+            }
+            if (!selectedPayerId) {
+                showToast("Selecciona quién ha pagado hoy", "error");
+                return;
+            }
+            if (attendees.length === 0) {
+                showToast("Marca al menos una persona que haya desayunado", "error");
+                return;
+            }
+            if (isNaN(totalPaid) || totalPaid <= 0) {
+                showToast("Introduce un importe pagado válido mayor que 0 €", "error");
+                return;
+            }
+
+            const btn = document.getElementById("btn-submit-breakfast");
+            btn.disabled = true;
+
+            const newEntry = {
+                id: `ent_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
+                date,
+                payerId: selectedPayerId,
+                totalPaid,
+                attendees,
+                note
+            };
+
+            const updatedEntries = [newEntry, ...groupData.entries];
+            const ok = await persistGroupData(groupData.members, updatedEntries, groupData.closures);
+
+            btn.disabled = false;
+            if (ok) {
+                isAmountManuallyEdited = false;
+                document.getElementById("reg-note").value = "";
+                showToast("Desayuno guardado y sincronizado", "success");
+                switchTab("saldos");
+            }
+        };
+
+        // 3. Vista Historial (Modificable)
+        function renderHistorialView() {
+            const sortedEntries = [...groupData.entries].sort((a, b) => b.date.localeCompare(a.date));
+            document.getElementById("hist-badge-count").textContent = `${sortedEntries.length} ${sortedEntries.length === 1 ? 'registro' : 'registros'}`;
+
+            const listEl = document.getElementById("historial-list");
+            if (sortedEntries.length === 0) {
+                listEl.innerHTML = `
+                    <div class="bg-white rounded-3xl p-10 text-center border border-stone-200/80">
+                        <i data-lucide="coffee" class="w-9 h-9 text-stone-300 mx-auto mb-2"></i>
+                        <p class="text-xs font-semibold text-stone-500">No hay desayunos anotados en el mes actual.</p>
+                    </div>`;
+                return;
+            }
+
+            listEl.innerHTML = sortedEntries.map(entry => {
+                const payer = groupData.members.find(m => m.id === entry.payerId);
+                const payerName = payer ? payer.name : "Miembro eliminado";
+                const names = (entry.attendees || []).map(a => a.name).join(", ");
+
+                return `
+                    <div class="bg-white rounded-3xl p-4 shadow-xs border border-stone-200/80 flex items-start justify-between gap-3">
+                        <div class="space-y-1 min-w-0">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span class="text-xs font-extrabold bg-amber-100 text-amber-900 px-2.5 py-0.5 rounded-lg">${formatDateES(entry.date)}</span>
+                                <span class="text-xs text-stone-500">Pagó <strong class="text-stone-800">${escapeHTML(payerName)}</strong></span>
+                            </div>
+                            <p class="text-xs text-stone-600 leading-relaxed pt-0.5">
+                                <strong class="text-stone-800">${(entry.attendees || []).length} pers:</strong> ${escapeHTML(names)}
+                            </p>
+                            ${entry.note ? `<p class="text-[11px] text-amber-700 italic">"${escapeHTML(entry.note)}"</p>` : ''}
+                        </div>
+                        <div class="text-right shrink-0 space-y-2">
+                            <span class="font-extrabold text-base text-stone-900 block">${formatEuro(entry.totalPaid)}</span>
+                            <div class="flex items-center justify-end gap-1">
+                                <button onclick="openEditEntryModal('${entry.id}')" title="Editar desayuno" class="p-2 bg-stone-100 hover:bg-amber-100 text-stone-600 hover:text-amber-800 rounded-xl transition">
+                                    <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                                </button>
+                                <button onclick="confirmDeleteEntry('${entry.id}')" title="Eliminar desayuno" class="p-2 bg-stone-100 hover:bg-rose-100 text-stone-600 hover:text-rose-700 rounded-xl transition">
+                                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join("");
+        }
+
+        window.openEditEntryModal = function(entryId) {
+            const entry = groupData.entries.find(e => e.id === entryId);
+            if (!entry) return;
+
+            const currentAttendeeIds = new Set((entry.attendees || []).map(a => a.id));
+            const payerOptions = groupData.members.map(m =>
+                `<option value="${m.id}" ${m.id === entry.payerId ? 'selected' : ''}>${escapeHTML(m.name)}</option>`
+            ).join("");
+
+            const attendeesCheckboxes = groupData.members.map(m => `
+                <label class="flex items-center gap-2 p-2.5 rounded-xl border border-stone-200 bg-stone-50 text-xs font-bold cursor-pointer">
+                    <input type="checkbox" class="edit-entry-att accent-amber-600 w-4 h-4" value="${m.id}" ${currentAttendeeIds.has(m.id) ? 'checked' : ''}>
+                    <span class="truncate">${escapeHTML(m.name)} (${formatEuro(m.cost)})</span>
+                </label>
+            `).join("");
+
+            openModal(`
+                <div class="space-y-4">
+                    <h3 class="font-extrabold text-lg text-stone-800">Editar Desayuno</h3>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-[11px] font-bold text-stone-400 uppercase mb-1">Fecha</label>
+                            <input type="date" id="edit-ent-date" value="${entry.date}" class="w-full bg-stone-50 border border-stone-200 rounded-xl px-3 py-2 text-xs font-bold">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-bold text-stone-400 uppercase mb-1">Total Pagado (€)</label>
+                            <input type="number" step="0.01" id="edit-ent-paid" value="${Number(entry.totalPaid).toFixed(2)}" class="w-full bg-stone-50 border border-stone-200 rounded-xl px-3 py-2 text-xs font-extrabold">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold text-stone-400 uppercase mb-1">¿Quién pagó?</label>
+                        <select id="edit-ent-payer" class="w-full bg-stone-50 border border-stone-200 rounded-xl px-3 py-2.5 text-xs font-bold">
+                            ${payerOptions}
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold text-stone-400 uppercase mb-1.5">Asistentes</label>
+                        <div class="grid grid-cols-2 gap-2 max-h-40 overflow-y-auto">
+                            ${attendeesCheckboxes}
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold text-stone-400 uppercase mb-1">Nota</label>
+                        <input type="text" id="edit-ent-note" value="${escapeHTML(entry.note || '')}" class="w-full bg-stone-50 border border-stone-200 rounded-xl px-3 py-2 text-xs">
+                    </div>
+                    <div class="flex gap-2.5 pt-2">
+                        <button onclick="closeModal()" class="flex-1 py-3 rounded-xl font-bold text-xs bg-stone-100 text-stone-600">Cancelar</button>
+                        <button onclick="saveEditedEntry('${entry.id}')" class="flex-1 py-3 rounded-xl font-extrabold text-xs bg-amber-700 text-white">Guardar Cambios</button>
+                    </div>
+                </div>
+            `);
+        };
+
+        window.saveEditedEntry = async function(entryId) {
+            const date = document.getElementById("edit-ent-date").value;
+            const totalPaid = round2(parseFloat(document.getElementById("edit-ent-paid").value));
+            const payerId = document.getElementById("edit-ent-payer").value;
+            const note = document.getElementById("edit-ent-note").value.trim();
+
+            const checkedBoxes = Array.from(document.querySelectorAll(".edit-entry-att:checked"));
+            const selectedIds = new Set(checkedBoxes.map(cb => cb.value));
+            const attendees = groupData.members
+                .filter(m => selectedIds.has(m.id))
+                .map(m => ({ id: m.id, name: m.name, cost: round2(m.cost) }));
+
+            if (!date || !payerId || attendees.length === 0 || isNaN(totalPaid) || totalPaid <= 0) {
+                showToast("Completa todos los campos correctamente", "error");
+                return;
+            }
+
+            closeModal();
+            const updatedEntries = groupData.entries.map(e =>
+                e.id === entryId ? { ...e, date, totalPaid, payerId, attendees, note } : e
+            );
+            const ok = await persistGroupData(groupData.members, updatedEntries, groupData.closures);
+            if (ok) showToast("Registro actualizado", "success");
+        };
+
+        window.confirmDeleteEntry = function(entryId) {
+            openModal(`
+                <div class="text-center space-y-4">
+                    <div class="w-12 h-12 bg-rose-100 text-rose-600 rounded-2xl flex items-center justify-center mx-auto">
+                        <i data-lucide="trash-2" class="w-6 h-6"></i>
+                    </div>
+                    <div>
+                        <h3 class="font-extrabold text-base text-stone-800">¿Eliminar este desayuno?</h3>
+                        <p class="text-xs text-stone-500 mt-1">Los saldos de todos los miembros se recalcularán automáticamente.</p>
+                    </div>
+                    <div class="flex gap-2.5">
+                        <button onclick="closeModal()" class="flex-1 py-3 rounded-xl font-bold text-xs bg-stone-100 text-stone-700">Cancelar</button>
+                        <button onclick="deleteEntry('${entryId}')" class="flex-1 py-3 rounded-xl font-extrabold text-xs bg-rose-600 text-white">Sí, eliminar</button>
+                    </div>
+                </div>
+            `);
+        };
+
+        window.deleteEntry = async function(entryId) {
+            closeModal();
+            const updatedEntries = groupData.entries.filter(e => e.id !== entryId);
+            const ok = await persistGroupData(groupData.members, updatedEntries, groupData.closures);
+            if (ok) showToast("Desayuno eliminado", "info");
+        };
+
+        // 4. Vista Equipo
+        function renderEquipoView() {
+            document.getElementById("equipo-count").textContent = groupData.members.length;
+            const listEl = document.getElementById("equipo-list");
+
+            if (groupData.members.length === 0) {
+                listEl.innerHTML = `<p class="text-xs text-stone-400 text-center py-6">No hay miembros todavía. Añade el primero arriba.</p>`;
+                return;
+            }
+
+            listEl.innerHTML = groupData.members.map(m => `
+                <div class="py-3.5 flex items-center justify-between gap-3">
+                    <div class="min-w-0">
+                        <p class="font-extrabold text-sm text-stone-900 truncate">${escapeHTML(m.name)}</p>
+                        <p class="text-xs text-stone-500">
+                            Desayuno habitual: <strong class="text-amber-800">${formatEuro(m.cost)}</strong>
+                            · Arrastre: <strong>${formatEuro(m.carryover || 0, true)}</strong>
+                        </p>
+                    </div>
+                    <div class="flex items-center gap-1 shrink-0">
+                        <button onclick="openEditMemberModal('${m.id}')" class="p-2 text-stone-500 hover:text-amber-700 hover:bg-amber-50 rounded-xl transition">
+                            <i data-lucide="pencil" class="w-4 h-4"></i>
+                        </button>
+                        <button onclick="confirmDeleteMember('${m.id}')" class="p-2 text-stone-500 hover:text-rose-600 hover:bg-rose-50 rounded-xl transition">
+                            <i data-lucide="trash-2" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                </div>
+            `).join("");
+        }
+
+        window.addNewMember = async function() {
+            const nameInput = document.getElementById("member-name");
+            const costInput = document.getElementById("member-cost");
+            const carryInput = document.getElementById("member-carryover");
+
+            const name = nameInput.value.trim();
+            const cost = round2(parseFloat(costInput.value));
+            const carryover = round2(parseFloat(carryInput.value) || 0);
+
+            if (!name) {
+                showToast("Escribe el nombre del compañero", "error");
+                return;
+            }
+            if (isNaN(cost) || cost < 0) {
+                showToast("Introduce un coste habitual válido (ej. 3.20)", "error");
+                return;
+            }
+
+            const newMember = {
+                id: `mem_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
+                name,
+                cost,
+                carryover
+            };
+
+            const updatedMembers = [...groupData.members, newMember];
+            const ok = await persistGroupData(updatedMembers, groupData.entries, groupData.closures);
+            if (ok) {
+                selectedAttendeeIds.add(newMember.id);
+                nameInput.value = "";
+                costInput.value = "";
+                carryInput.value = "0";
+                showToast(`${name} añadido al grupo`, "success");
+            }
+        };
+
+        window.openEditMemberModal = function(memberId) {
+            const m = groupData.members.find(x => x.id === memberId);
+            if (!m) return;
+
+            openModal(`
+                <div class="space-y-4">
+                    <h3 class="font-extrabold text-lg text-stone-800">Editar Miembro</h3>
+                    <div class="space-y-3">
+                        <div>
+                            <label class="block text-xs font-bold text-stone-500 uppercase mb-1">Nombre</label>
+                            <input type="text" id="edit-mem-name" value="${escapeHTML(m.name)}" class="w-full bg-stone-50 border border-stone-200 rounded-xl px-3.5 py-2.5 text-sm font-bold">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-stone-500 uppercase mb-1">Tarifa Desayuno (€)</label>
+                            <input type="number" step="0.05" id="edit-mem-cost" value="${Number(m.cost).toFixed(2)}" class="w-full bg-stone-50 border border-stone-200 rounded-xl px-3.5 py-2.5 text-sm font-extrabold">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-stone-500 uppercase mb-1">Saldo Arrastre Mes Anterior (€)</label>
+                            <input type="number" step="0.01" id="edit-mem-carry" value="${Number(m.carryover || 0).toFixed(2)}" class="w-full bg-stone-50 border border-stone-200 rounded-xl px-3.5 py-2.5 text-sm font-bold">
+                        </div>
+                    </div>
+                    <div class="flex gap-2.5 pt-2">
+                        <button onclick="closeModal()" class="flex-1 py-3 rounded-xl font-bold text-xs bg-stone-100 text-stone-600">Cancelar</button>
+                        <button onclick="saveEditedMember('${m.id}')" class="flex-1 py-3 rounded-xl font-extrabold text-xs bg-amber-700 text-white">Guardar</button>
+                    </div>
+                </div>
+            `);
+        };
+
+        window.saveEditedMember = async function(memberId) {
+            const name = document.getElementById("edit-mem-name").value.trim();
+            const cost = round2(parseFloat(document.getElementById("edit-mem-cost").value));
+            const carryover = round2(parseFloat(document.getElementById("edit-mem-carry").value) || 0);
+
+            if (!name || isNaN(cost) || cost < 0) {
+                showToast("Datos no válidos", "error");
+                return;
+            }
+
+            closeModal();
+            const updatedMembers = groupData.members.map(m =>
+                m.id === memberId ? { ...m, name, cost, carryover } : m
+            );
+            const ok = await persistGroupData(updatedMembers, groupData.entries, groupData.closures);
+            if (ok) showToast("Miembro actualizado", "success");
+        };
+
+        window.confirmDeleteMember = function(memberId) {
+            const m = groupData.members.find(x => x.id === memberId);
+            if (!m) return;
+
+            const hasEntries = groupData.entries.some(e =>
+                e.payerId === memberId || (e.attendees || []).some(a => a.id === memberId)
+            );
+
+            openModal(`
+                <div class="text-center space-y-4">
+                    <h3 class="font-extrabold text-base text-stone-800">¿Eliminar a ${escapeHTML(m.name)}?</h3>
+                    <p class="text-xs text-stone-500">
+                        ${hasEntries
+                            ? "⚠️ Este miembro tiene desayunos registrados este mes. Si lo eliminas ahora, dejará de aparecer en el balance actual."
+                            : "Se eliminará de la lista de participantes del grupo."}
+                    </p>
+                    <div class="flex gap-2.5">
+                        <button onclick="closeModal()" class="flex-1 py-3 rounded-xl font-bold text-xs bg-stone-100 text-stone-700">Cancelar</button>
+                        <button onclick="deleteMember('${memberId}')" class="flex-1 py-3 rounded-xl font-extrabold text-xs bg-rose-600 text-white">Eliminar</button>
+                    </div>
+                </div>
+            `);
+        };
+
+        window.deleteMember = async function(memberId) {
+            closeModal();
+            const updatedMembers = groupData.members.filter(m => m.id !== memberId);
+            selectedAttendeeIds.delete(memberId);
+            const ok = await persistGroupData(updatedMembers, groupData.entries, groupData.closures);
+            if (ok) showToast("Miembro eliminado", "info");
+        };
+
+        // 5. Vista Cierre Mes y WhatsApp
+        function renderCierreView() {
+            const balances = computeMemberBalances();
+            const tbody = document.getElementById("cierre-table-body");
+
+            if (balances.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="5" class="py-6 text-center text-xs text-stone-400">Sin datos para mostrar</td></tr>`;
+            } else {
+                tbody.innerHTML = balances.map(b => `
+                    <tr>
+                        <td class="py-3 font-extrabold text-stone-900">${escapeHTML(b.member.name)}</td>
+                        <td class="py-3 text-right text-stone-600">${formatEuro(b.paid)}</td>
+                        <td class="py-3 text-right text-stone-600">${formatEuro(b.consumed)}</td>
+                        <td class="py-3 text-right text-stone-500">${formatEuro(b.carryover, true)}</td>
+                        <td class="py-3 text-right font-extrabold ${b.netBalance >= 0 ? 'text-emerald-700' : 'text-rose-700'}">${formatEuro(b.netBalance, true)}</td>
+                    </tr>
+                `).join("");
+            }
+
+            // Renderizar archivo de cierres anteriores
+            document.getElementById("closures-count").textContent = groupData.closures.length;
+            const archiveEl = document.getElementById("closures-archive-list");
+
+            if (groupData.closures.length === 0) {
+                archiveEl.innerHTML = `<p class="text-xs text-stone-400 italic">Todavía no se ha cerrado ningún mes.</p>`;
+            } else {
+                archiveEl.innerHTML = groupData.closures.map(c => {
+                    const badges = (c.summary || []).map(s => `
+                        <span class="px-2 py-0.5 rounded-lg text-[11px] font-bold ${
+                            s.finalBalance >= 0 ? 'bg-emerald-50 text-emerald-800' : 'bg-rose-50 text-rose-800'
+                        }">${escapeHTML(s.name)}: ${formatEuro(s.finalBalance, true)}</span>
+                    `).join("");
+
+                    return `
+                        <div class="p-3.5 rounded-2xl bg-stone-50 border border-stone-200/80 space-y-2">
+                            <div class="flex items-center justify-between">
+                                <span class="font-extrabold text-xs text-stone-800">${escapeHTML(c.label)}</span>
+                                <span class="text-[11px] text-stone-400">${c.count} desayunos · Total ${formatEuro(c.totalSpent)}</span>
+                            </div>
+                            <div class="flex flex-wrap gap-1.5">${badges}</div>
+                        </div>
+                    `;
+                }).join("");
+            }
+        }
+
+        window.toggleClosuresArchive = function() {
+            const list = document.getElementById("closures-archive-list");
+            const chev = document.getElementById("closures-chevron");
+            list.classList.toggle("hidden");
+            chev.classList.toggle("rotate-180");
+        };
+
+        window.copySummaryForWhatsApp = function() {
+            const balances = computeMemberBalances();
+            const totalSpent = round2(groupData.entries.reduce((s, e) => s + (Number(e.totalPaid) || 0), 0));
+            const monthName = new Date().toLocaleDateString("es-ES", { month: "long", year: "numeric" });
+
+            let msg = `☕ *RESUMEN DESAYUNOS (${monthName.toUpperCase()})* ☕\n`;
+            msg += `📅 Desayunos registrados: ${groupData.entries.length}\n`;
+            msg += `💶 Gasto total acumulado: ${formatEuro(totalSpent)}\n\n`;
+            msg += `📊 *SALDOS ACTUALES:*\n`;
+
+            balances.forEach(b => {
+                const icon = b.netBalance > 0 ? "🟢" : (b.netBalance < 0 ? "🔴" : "⚪");
+                msg += `${icon} *${b.member.name}*: ${formatEuro(b.netBalance, true)} (Pagado: ${formatEuro(b.paid)} | Consumido: ${formatEuro(b.consumed)})\n`;
+            });
+
+            if (balances.length > 0) {
+                msg += `\n👉 *Próximo en pagar:* ${balances[0].member.name}`;
+            }
+
+            copyTextToClipboard(msg);
+            showToast("Resumen copiado para pegar en WhatsApp", "success");
+        };
+
+        window.confirmCloseMonth = function() {
+            if (groupData.members.length === 0) {
+                showToast("No hay miembros en el grupo", "error");
+                return;
+            }
+            if (groupData.entries.length === 0) {
+                showToast("No hay desayunos registrados para cerrar", "info");
+                return;
+            }
+
+            const balances = computeMemberBalances();
+            const previewList = balances.map(b => `
+                <div class="flex items-center justify-between text-xs py-1 border-b border-stone-100 last:border-0">
+                    <span class="font-bold text-stone-700">${escapeHTML(b.member.name)}</span>
+                    <span class="font-extrabold ${b.netBalance >= 0 ? 'text-emerald-700' : 'text-rose-700'}">${formatEuro(b.netBalance, true)}</span>
+                </div>
+            `).join("");
+
+            openModal(`
+                <div class="space-y-4">
+                    <div class="flex items-center gap-3">
+                        <div class="w-11 h-11 bg-amber-100 text-amber-800 rounded-2xl flex items-center justify-center shrink-0">
+                            <i data-lucide="archive" class="w-6 h-6"></i>
+                        </div>
+                        <div>
+                            <h3 class="font-extrabold text-base text-stone-800">Cerrar Mes y Arrastrar Saldos</h3>
+                            <p class="text-xs text-stone-500">Los registros actuales pasarán al archivo histórico y el nuevo mes empezará únicamente con estas diferencias:</p>
+                        </div>
+                    </div>
+
+                    <div class="bg-stone-50 rounded-2xl p-3.5 border border-stone-200 space-y-1">
+                        <p class="text-[10px] font-extrabold uppercase text-stone-400 mb-1">Saldos iniciales del próximo mes:</p>
+                        ${previewList}
+                    </div>
+
+                    <div class="flex gap-2.5 pt-1">
+                        <button onclick="closeModal()" class="flex-1 py-3 rounded-xl font-bold text-xs bg-stone-100 text-stone-700">Cancelar</button>
+                        <button onclick="executeMonthClose()" class="flex-1 py-3 rounded-xl font-extrabold text-xs bg-stone-900 text-white">Confirmar Cierre</button>
+                    </div>
+                </div>
+            `);
+        };
+
+        window.executeMonthClose = async function() {
+            closeModal();
+            const balances = computeMemberBalances();
+            const totalSpent = round2(groupData.entries.reduce((s, e) => s + (Number(e.totalPaid) || 0), 0));
+            const label = new Date().toLocaleDateString("es-ES", { month: "long", year: "numeric" });
+
+            const newClosure = {
+                id: `cls_${Date.now()}`,
+                label: `Cierre ${label.charAt(0).toUpperCase() + label.slice(1)} (${new Date().toLocaleDateString("es-ES")})`,
+                closedAt: Date.now(),
+                totalSpent,
+                count: groupData.entries.length,
+                summary: balances.map(b => ({
+                    name: b.member.name,
+                    paid: b.paid,
+                    consumed: b.consumed,
+                    carryover: b.carryover,
+                    finalBalance: b.netBalance
+                }))
+            };
+
+            // Actualizar carryover de cada miembro con su saldo neto actual y vaciar entries del mes
+            const updatedMembers = groupData.members.map(m => {
+                const found = balances.find(b => b.member.id === m.id);
+                return {
+                    ...m,
+                    carryover: found ? round2(found.netBalance) : round2(m.carryover || 0)
+                };
+            });
+
+            const updatedClosures = [newClosure, ...groupData.closures];
+            const ok = await persistGroupData(updatedMembers, [], updatedClosures);
+            if (ok) {
+                showToast("¡Mes cerrado! Saldos arrastrados al nuevo mes.", "success");
+                switchTab("saldos");
+            }
+        };
+
+        // ==================== MODAL DE GRUPO Y COMPARTIR ====================
+        window.openGroupSelectorModal = function(canClose = true) {
+            const currentVal = currentGroupId || "";
+            openModal(`
+                <div class="space-y-4">
+                    <div class="flex items-center gap-3">
+                        <div class="w-11 h-11 bg-amber-100 text-amber-800 rounded-2xl flex items-center justify-center shrink-0">
+                            <i data-lucide="coffee" class="w-6 h-6"></i>
+                        </div>
+                        <div>
+                            <h3 class="font-extrabold text-base text-stone-900">Código de Grupo</h3>
+                            <p class="text-xs text-stone-500">Todos los compañeros que usen este mismo código compartirán los desayunos en tiempo real.</p>
+                        </div>
+                    </div>
+
+                    <div class="space-y-2">
+                        <label class="block text-[11px] font-bold text-stone-400 uppercase">Introduce o crea un código</label>
+                        <input type="text" id="modal-group-input" value="${escapeHTML(currentVal)}" placeholder="Ej. OFICINA2026"
+                            onkeydown="if(event.key==='Enter') connectToGroup(this.value)"
+                            class="w-full bg-stone-50 border-2 border-amber-400 rounded-2xl px-4 py-3 font-extrabold text-base uppercase tracking-wider text-stone-900 focus:outline-none focus:ring-2 focus:ring-amber-600">
+                        <p class="text-[11px] text-stone-400">Usa letras o números sin espacios (ej. <strong>EQUIPO1</strong>, <strong>DESAYUNOS</strong>).</p>
+                    </div>
+
+                    <div class="flex gap-2.5 pt-1">
+                        ${canClose ? `<button onclick="closeModal()" class="flex-1 py-3 rounded-xl font-bold text-xs bg-stone-100 text-stone-600">Cancelar</button>` : ''}
+                        <button onclick="connectToGroup(document.getElementById('modal-group-input').value)" class="flex-1 py-3.5 rounded-xl font-extrabold text-sm bg-amber-700 hover:bg-amber-600 text-white shadow-md">
+                            Entrar al Grupo
+                        </button>
+                    </div>
+                </div>
+            `);
+            setTimeout(() => document.getElementById("modal-group-input")?.focus(), 100);
+        };
+
+        window.shareCurrentGroup = async function() {
+            if (!currentGroupId) {
+                openGroupSelectorModal(false);
+                return;
+            }
+            const shareUrl = `${window.location.origin}${window.location.pathname}?grupo=${encodeURIComponent(currentGroupId)}`;
+
+            if (navigator.share) {
+                try {
+                    await navigator.share({
+                        title: `Desayunos Pro · Grupo ${currentGroupId}`,
+                        text: `Únete a nuestro control de desayunos compartidos (${currentGroupId}):`,
+                        url: shareUrl
+                    });
+                    return;
+                } catch (err) {
+                    // Si el usuario cancela o falla, hacemos fallback a copiar
+                }
+            }
+
+            copyTextToClipboard(shareUrl);
+            showToast(`Enlace del grupo ${currentGroupId} copiado al portapapeles`, "success");
+        };
+
+        // ==================== NAVEGACIÓN Y HELPERS UI ====================
+        window.switchTab = function(tabName) {
+            document.querySelectorAll(".tab-view").forEach(v => v.classList.add("hidden"));
+            const target = document.getElementById(`view-${tabName}`);
+            if (target) target.classList.remove("hidden");
+
+            document.querySelectorAll(".desktop-tab").forEach(btn => {
+                if (btn.dataset.tab === tabName) {
+                    btn.className = "desktop-tab flex-1 py-2.5 px-3 rounded-xl font-extrabold text-sm flex items-center justify-center gap-2 transition bg-amber-700 text-white shadow-xs";
+                } else {
+                    btn.className = "desktop-tab flex-1 py-2.5 px-3 rounded-xl font-bold text-sm flex items-center justify-center gap-2 transition text-stone-600 hover:bg-stone-50";
+                }
+            });
+
+            document.querySelectorAll(".mobile-tab").forEach(btn => {
+                if (btn.dataset.tab === tabName) {
+                    btn.className = "mobile-tab flex-1 flex flex-col items-center justify-center py-1 rounded-xl text-[11px] font-extrabold transition text-amber-800 bg-amber-100/80";
+                } else {
+                    btn.className = "mobile-tab flex-1 flex flex-col items-center justify-center py-1 rounded-xl text-[11px] font-semibold transition text-stone-500";
+                }
+            });
+
+            if (tabName === "registrar") {
+                renderRegistrarView();
+            }
+            lucide.createIcons();
+        };
+
+        function openModal(html) {
+            const modal = document.getElementById("app-modal");
+            document.getElementById("modal-box").innerHTML = html;
+            modal.classList.remove("hidden");
             lucide.createIcons();
         }
 
         window.closeModal = function() {
-            document.getElementById('custom-modal').classList.add('hidden');
+            document.getElementById("app-modal").classList.add("hidden");
         };
 
-        function showToast(message, type = "info") {
-            const container = document.getElementById('toast-container');
-            const toast = document.createElement('div');
-            
-            let bgClass = "bg-slate-900 text-white";
-            if (type === "success") bgClass = "bg-emerald-600 text-white";
-            if (type === "error") bgClass = "bg-rose-600 text-white";
-
-            toast.className = `${bgClass} px-4 py-3 rounded-2xl shadow-xl text-xs font-bold flex items-center justify-between gap-2 fade-in`;
-            toast.innerHTML = `<span>${escapeHtml(message)}</span>`;
-            container.appendChild(toast);
-
-            setTimeout(() => {
-                toast.style.opacity = '0';
-                toast.style.transition = 'opacity 0.3s ease';
-                setTimeout(() => toast.remove(), 300);
-            }, 3000);
+        function copyTextToClipboard(text) {
+            const ta = document.createElement("textarea");
+            ta.value = text;
+            ta.style.position = "fixed";
+            ta.style.opacity = "0";
+            document.body.appendChild(ta);
+            ta.select();
+            try {
+                document.execCommand("copy");
+            } catch (e) {
+                console.error(e);
+            }
+            document.body.removeChild(ta);
         }
 
-        // Arrancar aplicación
-        window.addEventListener('DOMContentLoaded', () => {
+        function showToast(msg, type = "info") {
+            const container = document.getElementById("toast-container");
+            const el = document.createElement("div");
+            let colors = "bg-stone-900 text-white";
+            if (type === "success") colors = "bg-emerald-700 text-white";
+            if (type === "error") colors = "bg-rose-600 text-white";
+
+            el.className = `${colors} px-4 py-3 rounded-2xl shadow-xl text-xs font-extrabold text-center fade-in`;
+            el.textContent = msg;
+            container.appendChild(el);
+
+            setTimeout(() => {
+                el.style.opacity = "0";
+                el.style.transition = "opacity 0.25s ease";
+                setTimeout(() => el.remove(), 250);
+            }, 2800);
+        }
+
+        // Arrancar inmediatamente al cargar el DOM
+        window.addEventListener("DOMContentLoaded", () => {
             lucide.createIcons();
-            initApp();
+            switchTab("saldos");
+            detectInitialGroup();
         });
     </script>
-    <script type="module">
-  // Importa los módulos de Firebase que necesitas
-  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
-  import { getFirestore } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
-
-// For Firebase JS SDK v7.20.0 and later, measurementId is optional
-const firebaseConfig = {
-  apiKey: "AIzaSyDHrVsIcnrhA_0aoKbo9st9p_a74jkwUQs",
-  authDomain: "desayunos-3f488.firebaseapp.com",
-  projectId: "desayunos-3f488",
-  storageBucket: "desayunos-3f488.firebasestorage.app",
-  messagingSenderId: "36838890189",
-  appId: "1:36838890189:web:041b4b86f04b45804e2784",
-  measurementId: "G-KKQ5XM3N0B"
-};
-
-  // Inicializa Firebase y Cloud Firestore
-  const app = initializeApp(firebaseConfig);
-  const db = getFirestore(app);
-
-  console.log("¡Firebase y Cloud Firestore se han conectado correctamente!");
-</script>
 </body>
 </html>
